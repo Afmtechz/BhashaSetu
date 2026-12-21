@@ -1,189 +1,377 @@
-const $=id=>document.getElementById(id);let teacherSocket,studentSocket,audioContext,processor,microphone,stream,started=false,startAt=0,timer;
-document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=event=>{event.preventDefault();document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));$("view-"+b.dataset.nav).classList.add("active");window.scrollTo({top:0,behavior:"instant" in window?"instant":"auto"})});
-const configuredBackend=new URLSearchParams(location.search).get("backend")||location.origin;
-const backendUrl=configuredBackend.replace(/\/+$/,"");
-const wsBase=backendUrl.startsWith("https:")?backendUrl.replace(/^https:/,"wss:"):backendUrl.replace(/^http:/,"ws:");
-function err(el,e){el.textContent=e.message||String(e);el.className="status error"}
-function pcm(f){let o=new Int16Array(f.length);for(let i=0;i<f.length;i++){let s=Math.max(-1,Math.min(1,f[i]));o[i]=s<0?s*32768:s*32767}return new Uint8Array(o.buffer)}
-function down(a,r){if(r===16000)return pcm(a);let q=r/16000,n=Math.round(a.length/q),o=new Float32Array(n);for(let i=0;i<n;i++){let s=Math.floor(i*q),e=Math.min(Math.floor((i+1)*q),a.length),t=0;for(let j=s;j<e;j++)t+=a[j];o[i]=t/Math.max(1,e-s)}return pcm(o)}
-function b64(a){let x="",n=0x8000;for(let i=0;i<a.length;i+=n)x+=String.fromCharCode(...a.subarray(i,i+n));return btoa(x)}
-function addLine(text,interim){let box=$("teacherTranscript"),empty=box.querySelector(".status");if(empty)empty.remove();let old=box.querySelector("[data-interim]");if(old)old.remove();let div=document.createElement("div");div.className="line";div.dataset.interim=interim?"1":"";div.textContent=text+(interim?" ...":"");box.appendChild(div);box.scrollTop=box.scrollHeight}
-async function start(){if(!navigator.mediaDevices?.getUserMedia)throw Error("This browser cannot use the microphone. Open the HTTPS address.");stream=await navigator.mediaDevices.getUserMedia({audio:true});teacherSocket=new WebSocket(`${wsBase}/ws/teacher`);teacherSocket.onmessage=async e=>{let m=JSON.parse(e.data);if(m.type==="connecting")$("micLabel").textContent="Connecting to Sarvam";if(m.type==="ready"){$("micLabel").textContent="Listening";$("setupStatus").textContent="";}if(m.type==="transcript_partial")addLine(m.text,true);if(m.type==="transcript_final"){addLine(m.text,false);let old=$("studentHistory");}if(m.type==="error")err($("setupStatus"),Error(m.message))};teacherSocket.onerror=()=>err($("setupStatus"),Error("Cannot connect to backend. Is FastAPI running at this address?"));teacherSocket.onclose=()=>{if(started){started=false;$("micLabel").textContent="Disconnected"}};await new Promise((res,rej)=>{teacherSocket.onopen=res;teacherSocket.onerror=()=>rej(Error("Cannot connect to backend. Is FastAPI running at this address?"))});audioContext=new AudioContext();microphone=audioContext.createMediaStreamSource(stream);processor=audioContext.createScriptProcessor(4096,1,1);processor.onaudioprocess=e=>{if(teacherSocket.readyState===1)teacherSocket.send(JSON.stringify({type:"audio",audio:b64(down(e.inputBuffer.getChannelData(0),audioContext.sampleRate))}))};microphone.connect(processor);processor.connect(audioContext.destination);started=true;startAt=Date.now();$("teacherSetup").style.display="none";$("teacherLive").style.display="block";timer=setInterval(()=>{let s=Math.floor((Date.now()-startAt)/1000);$("teacherTimer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},1000)}
-async function stop(){started=false;clearInterval(timer);processor?.disconnect();microphone?.disconnect();stream?.getTracks().forEach(t=>t.stop());await audioContext?.close();if(teacherSocket?.readyState===1)teacherSocket.send(JSON.stringify({type:"stop"}));teacherSocket?.close();$("teacherLive").style.display="none";$("teacherSummary").style.display="block"}
-$("startLectureBtn").onclick=()=>start().catch(e=>err($("setupStatus"),e));$("endLectureBtn").onclick=stop;$("teacherRestartBtn").onclick=()=>location.reload();
-$("joinClassBtn").onclick=()=>{studentSocket?.close();studentSocket=new WebSocket(`${wsBase}/ws/student`);studentSocket.onopen=()=>{studentSocket.send(JSON.stringify({type:"join",language:$("studentLang").value}));$("studentJoinStatus").textContent="Connected â€” waiting for teacher";$("studentJoin").style.display="none";$("studentLive").style.display="block"};studentSocket.onerror=()=>err($("studentJoinStatus"),Error("Cannot connect to backend. Is FastAPI running at this address?"));studentSocket.onmessage=async e=>{let m=JSON.parse(e.data);if(m.type==="subtitle"){$("studentCurrentLine").textContent=m.translated;$("studentCurrentLine").className="subtitle "+($("studentLang").value==="te"?"te":"hi");let h=document.createElement("div");h.textContent=m.translated;h.className=$("studentLang").value==="te"?"te":"hi";$("studentHistory").appendChild(h);let bytes=Uint8Array.from(atob(m.audio_base64),c=>c.charCodeAt(0));await new Audio(URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}))).play()}if(m.type==="error")err($("studentJoinStatus"),Error(m.message))}}
+import { appLayout } from "./layouts/AppLayout.js";
+import { appService } from "./services/appService.js";
+import { storageKeys } from "./repositories/localStorageRepository.js";
+import { validateCredentials, validateRegistration } from "./domain/validation.js";
+import { landingPage } from "./pages/LandingPage.js";
+import { authPage } from "./pages/AuthPage.js";
+import { teacherDashboard } from "./pages/TeacherDashboard.js";
+import { studentDashboard } from "./pages/StudentDashboard.js";
+import { translationWorkspacePage } from "./pages/TranslationWorkspacePage.js";
 
-let teacherPeer, studentPeer, studentIceQueue = [], teacherClassCode = "";
-function signal(message) {
-  if (teacherSocket && teacherSocket.readyState === WebSocket.OPEN) {
-    teacherSocket.send(JSON.stringify({type:"signal", signal:message}));
-  }
-}
-function makePeer(iceHandler) {
-  const peer = new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
-  peer.onicecandidate = event => { if (event.candidate) iceHandler(event.candidate); };
-  return peer;
-}
-async function startVideoForStudent() {
-  if (!teacherPeer || !stream) return;
-  teacherPeer.addTrack(stream.getVideoTracks()[0], stream);
-  const offer = await teacherPeer.createOffer();
-  await teacherPeer.setLocalDescription(offer);
-  signal({kind:"offer", description:teacherPeer.localDescription});
-}
-async function startWithVideo() {
-  if (!navigator.mediaDevices?.getUserMedia) throw Error("This browser cannot use the microphone or camera. Open the HTTPS address.");
-  stream = await navigator.mediaDevices.getUserMedia({audio:true, video:true});
-  $("teacherVideo").srcObject = stream;
-  teacherSocket = new WebSocket(`${wsBase}/ws/teacher`);
-  teacherSocket.onmessage = async event => {
-    const m = JSON.parse(event.data);
-    if (m.type === "connecting") $("micLabel").textContent = "Connecting to Sarvam";
-    if (m.type === "ready") { $("micLabel").textContent = "Listening"; $("setupStatus").textContent = ""; }
-    if (m.type === "student_ready") {
-      teacherPeer = makePeer(candidate => signal({kind:"candidate", candidate}));
-      await startVideoForStudent();
-    }
-    if (m.type === "signal" && m.signal?.kind === "answer") {
-      await teacherPeer.setRemoteDescription(m.signal.description);
-    }
-    if (m.type === "signal" && m.signal?.kind === "candidate" && teacherPeer) {
-      await teacherPeer.addIceCandidate(m.signal.candidate);
-    }
-    if (m.type === "transcript_partial") addLine(m.text, true);
-    if (m.type === "transcript_final") addLine(m.text, false);
-    if (m.type === "error") err($("setupStatus"), Error(m.message));
-  };
-  teacherSocket.onerror = () => err($("setupStatus"), Error("Cannot connect to backend. Is FastAPI running at this address?"));
-  await new Promise((resolve, reject) => {
-    teacherSocket.onopen = resolve;
-    teacherSocket.onerror = () => reject(Error("Cannot connect to backend. Is FastAPI running at this address?"));
-  });
-  audioContext = new AudioContext();
-  microphone = audioContext.createMediaStreamSource(stream);
-  processor = audioContext.createScriptProcessor(4096,1,1);
-  processor.onaudioprocess = event => {
-    if (teacherSocket.readyState === 1) teacherSocket.send(JSON.stringify({type:"audio",audio:b64(down(event.inputBuffer.getChannelData(0),audioContext.sampleRate))}));
-  };
-  microphone.connect(processor); processor.connect(audioContext.destination);
-  started = true; startAt = Date.now();
-  $("teacherSetup").style.display="none"; $("teacherLive").style.display="block";
-  timer = setInterval(() => { const s=Math.floor((Date.now()-startAt)/1000); $("teacherTimer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); },1000);
-}
-async function stopWithVideo() {
-  started=false; clearInterval(timer); teacherPeer?.close(); teacherPeer=null;
-  processor?.disconnect(); microphone?.disconnect(); stream?.getTracks().forEach(track=>track.stop());
-  await audioContext?.close();
-  $("statStudents").textContent=String(studentsReached);
-  if (teacherSocket?.readyState===1) teacherSocket.send(JSON.stringify({type:"stop"}));
-  teacherSocket?.close(); $("teacherVideo").srcObject=null;
-  $("teacherLive").style.display="none"; $("teacherSummary").style.display="block";
-}
-$("startLectureBtn").onclick = () => startWithVideo().catch(e => err($("setupStatus"),e));
-$("endLectureBtn").onclick = stopWithVideo;
-$("joinClassBtn").onclick = () => {
-  studentSocket?.close();
-  studentSocket = new WebSocket(`${wsBase}/ws/student`);
-  studentPeer = makePeer(candidate => studentSocket.send(JSON.stringify({type:"signal",signal:{kind:"candidate",candidate}})));
-  studentPeer.ontrack = event => { $("studentVideo").srcObject = event.streams[0]; };
-  studentPeer.oniceconnectionstatechange = () => {
-    if (["failed","disconnected"].includes(studentPeer.iceConnectionState)) $("studentJoinStatus").textContent = "Video connection lost";
-  };
-  studentSocket.onopen = () => {
-    studentSocket.send(JSON.stringify({type:"join",language:$("studentLang").value}));
-    studentSocket.send(JSON.stringify({type:"student_ready"}));
-    $("studentJoinStatus").textContent="Connected â€” waiting for teacher";
-    $("studentJoin").style.display="none"; $("studentLive").style.display="block";
-  };
-  studentSocket.onerror = () => err($("studentJoinStatus"),Error("Cannot connect to backend. Is FastAPI running at this address?"));
-  studentSocket.onmessage = async event => {
-    const m=JSON.parse(event.data);
-    if (m.type === "signal" && m.signal?.kind === "offer") {
-      await studentPeer.setRemoteDescription(m.signal.description);
-      for (const candidate of studentIceQueue) await studentPeer.addIceCandidate(candidate);
-      studentIceQueue=[];
-      const answer=await studentPeer.createAnswer();
-      await studentPeer.setLocalDescription(answer);
-      studentSocket.send(JSON.stringify({type:"signal",signal:{kind:"answer",description:studentPeer.localDescription}}));
-    }
-    if (m.type === "signal" && m.signal?.kind === "candidate") {
-      if (studentPeer.remoteDescription) await studentPeer.addIceCandidate(m.signal.candidate);
-      else studentIceQueue.push(m.signal.candidate);
-    }
-    if (m.type === "subtitle") {
-      $("studentCurrentLine").textContent=m.translated;
-      $("studentCurrentLine").className="subtitle "+($("studentLang").value==="te"?"te":"hi");
-      const h=document.createElement("div"); h.textContent=m.translated; h.className=$("studentLang").value==="te"?"te":"hi"; $("studentHistory").appendChild(h);
-      const bytes=Uint8Array.from(atob(m.audio_base64),c=>c.charCodeAt(0));
-      const audio=new Audio(URL.createObjectURL(new Blob([bytes],{type:"audio/wav"})));
-      audio.dataset.segmentId=m.segment_id; await audio.play();
-    }
-    if (m.type === "error") err($("studentJoinStatus"),Error(m.message));
-  };
-};
+const app = document.querySelector("#app");
+let toastTimer = null;
+let speechRecognition = null;
 
-let teacherMuted=false, studentMuted=false, currentAudio=null, speakingAllowed=false, studentsReached=0;
-function updateStudents(message) {
-  if (!message || message.type !== "students") return;
-  studentsReached = message.count;
-  $("studentCount").textContent=message.count;
-  $("studentNames").textContent=message.names.length ? message.names.join(", ") : "No students connected.";
+function route() {
+  return (location.hash.replace(/^#\/?/, "").split("?")[0] || "").replace(/\/$/, "");
 }
-function showSpeakRequest(name) {
-  const box=$("speakRequests"), row=document.createElement("div");
-  row.style.marginTop="8px";
-  row.innerHTML=`<strong>${name}</strong> wants to speak <button class="btn primary" style="padding:6px 10px;margin-left:8px">Allow</button>`;
-  row.querySelector("button").onclick=()=>{teacherSocket.send(JSON.stringify({type:"accept_speak",name}));row.innerHTML=`<strong>${name}</strong> is allowed to speak.`};
-  box.textContent=""; box.appendChild(row);
+
+function queryValue(name) {
+  const query = location.hash.split("?")[1] || "";
+  return new URLSearchParams(query).get(name);
 }
-function handleTeacherMessage(m) {
-  updateStudents(m);
-  if(m.type==="student_ready" && stream) {
-    teacherPeer = makePeer(candidate => signal({kind:"candidate", candidate}));
-    teacherPeer.addTrack(stream.getVideoTracks()[0], stream);
-    teacherPeer.createOffer().then(offer => teacherPeer.setLocalDescription(offer)).then(() => signal({kind:"offer", description:teacherPeer.localDescription}));
+
+function navigate(path) {
+  const hash = `#/${path}`;
+  if (location.hash === hash) render();
+  else location.hash = `/${path}`;
+}
+
+function notify(message) {
+  const node = document.querySelector("#notifications");
+  if (!node) return;
+  node.textContent = message;
+  node.classList.add("visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.remove("visible"), 3000);
+}
+
+function render() {
+  try {
+    const current = route();
+    if (speechRecognition) {
+      speechRecognition.stop();
+      speechRecognition = null;
+    }
+    const user = appService.getUser();
+    if (["teacher", "student", "live"].includes(current) && !user) {
+      location.hash = "/login";
+      return;
+    }
+    if (["teacher", "student"].includes(current) && user && user.role !== current) {
+      location.hash = `/${user.role}`;
+      return;
+    }
+    if (current === "login" || current === "signup") {
+      app.innerHTML = authPage(current);
+    } else if (current === "teacher") {
+      app.innerHTML = appLayout(user, teacherDashboard(user));
+    } else if (current === "student") {
+      app.innerHTML = appLayout(user, studentDashboard(user));
+    } else if (current === "live") {
+      const requestedSession = queryValue("session");
+      const session = requestedSession
+        ? appService.getClassroom(requestedSession)
+        : (user.role === "teacher" ? appService.getTeacherClassrooms(user.email) : appService.getStudentClassrooms(user.email))[0] || null;
+      const accessibleSession = appService.canAccessClassroom(session, user) ? session : null;
+      app.innerHTML = appLayout(user, translationWorkspacePage(user, accessibleSession));
+    } else {
+      app.innerHTML = landingPage();
+      if (location.hash && !location.hash.startsWith("#/")) {
+        const anchor = decodeURIComponent(location.hash.slice(1));
+        window.requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView());
+      }
+    }
+  } catch (error) {
+    app.innerHTML = `<main class="page-width app-content"><section class="panel empty-workspace" role="alert"><h1>Workspace unavailable</h1><p data-render-error></p><button class="button button-outline" type="button" data-action="retry">Try again</button></section></main>`;
+    app.querySelector("[data-render-error]").textContent = error.message || "Saved data could not be loaded.";
   }
-  if(m.type==="speak_request") showSpeakRequest(m.name);
-  if(m.type==="student_speech") {
-    addLine(`${m.name}: ${m.original} â†’ ${m.translated}`, false);
+}
+
+function showFormError(form, message, selector = "[data-error]") {
+  const error = form.querySelector(selector) || form.parentElement?.querySelector(selector);
+  if (error) error.textContent = message;
+}
+
+function downloadText(filename, content) {
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function safeFilename(value) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "transcript";
+}
+
+function exportTranscript(sessionId, transcriptId = null) {
+  const session = appService.getClassroom(sessionId);
+  if (!session) throw new Error("Classroom could not be found.");
+  const transcripts = transcriptId
+    ? session.transcripts.filter((item) => item.id === transcriptId)
+    : session.transcripts;
+  if (!transcripts.length) throw new Error("There are no saved transcripts to export.");
+  const body = transcripts.map((item) => [
+    `${item.language.toUpperCase()} · ${item.createdByName} · ${new Date(item.updatedAt).toLocaleString()}`,
+    item.text,
+  ].join("\n")).join("\n\n");
+  downloadText(`${safeFilename(session.title)}-transcripts.txt`, `${session.title}\n${session.code}\n\n${body}`);
+}
+
+function startSpeechRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const form = document.querySelector('[data-form="save-transcript"]');
+  const status = form?.querySelector("[data-speech-status]");
+  const start = form?.querySelector('[data-action="start-recognition"]');
+  const stop = form?.querySelector('[data-action="stop-recognition"]');
+  if (!form || !status || !start || !stop) return;
+  if (!SpeechRecognition) {
+    status.textContent = "Speech recognition is not supported in this browser. You can still type and save a transcript.";
+    status.classList.add("error-text");
+    return;
+  }
+  const languageCode = form.elements.language.value;
+  const locale = { en: "en-IN", hi: "hi-IN", te: "te-IN" }[languageCode] || "en-IN";
+  const recognition = new SpeechRecognition();
+  recognition.lang = locale;
+  recognition.continuous = true;
+  recognition.interimResults = false;
+  recognition.onstart = () => {
+    status.textContent = `Listening in ${locale}. Allow microphone access if your browser asks.`;
+    status.classList.remove("error-text");
+    start.disabled = true;
+    stop.disabled = false;
+    speechRecognition = recognition;
+  };
+  recognition.onresult = (event) => {
+    const textarea = form.elements.text;
+    const additions = Array.from(event.results)
+      .slice(event.resultIndex)
+      .map((result) => result[0].transcript.trim())
+      .filter(Boolean);
+    if (additions.length) textarea.value = `${textarea.value.trim()}${textarea.value.trim() ? " " : ""}${additions.join(" ")}`;
+  };
+  recognition.onerror = (event) => {
+    const messages = {
+      "not-allowed": "Microphone permission was denied. Allow it in your browser settings or type the transcript.",
+      "service-not-allowed": "The browser speech service is unavailable. You can still type the transcript.",
+      "no-speech": "No speech was detected. Try again or enter the transcript manually.",
+      network: "The browser speech service reported a network error. Your transcript has not been changed.",
+    };
+    status.textContent = messages[event.error] || `Speech recognition stopped: ${event.error}. You can continue by typing.`;
+    status.classList.add("error-text");
+    speechRecognition = null;
+    start.disabled = false;
+    stop.disabled = true;
+  };
+  recognition.onend = () => {
+    if (speechRecognition === recognition) speechRecognition = null;
+    start.disabled = false;
+    stop.disabled = true;
+    if (!status.classList.contains("error-text")) status.textContent = "Listening stopped. Review the text before saving.";
+  };
+  try {
+    recognition.start();
+  } catch (error) {
+    status.textContent = `Could not start speech recognition: ${error.message}`;
+    status.classList.add("error-text");
   }
 }
-async function startWithVideoAndControls() {
-  const classResponse = await fetch(`${backendUrl}/api/classes`, {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({name: $("className").value})
-  });
-  if (!classResponse.ok) throw Error("Could not create the classroom.");
-  const classDetails = await classResponse.json();
-  teacherClassCode = classDetails.code;
-  $("teacherClassLabel").textContent = `${classDetails.name} · ${teacherClassCode}`;
-  $("classCodeStatus").textContent = `Share class code ${teacherClassCode} with your students.`;
-  stream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});
-  $("teacherVideo").srcObject=stream;
-  teacherSocket=new WebSocket(`${wsBase}/ws/teacher`);
-  teacherSocket.onmessage=e=>{const m=JSON.parse(e.data);handleTeacherMessage(m);if(m.type==="connecting")$("micLabel").textContent="Connecting to Sarvam";if(m.type==="ready")$("micLabel").textContent="Listening";if(m.type==="transcript_partial")addLine(m.text,true);if(m.type==="transcript_final")addLine(m.text,false);if(m.type==="signal"&&m.signal?.kind==="answer")teacherPeer?.setRemoteDescription(m.signal.description);if(m.type==="signal"&&m.signal?.kind==="candidate"&&teacherPeer)teacherPeer.addIceCandidate(m.signal.candidate);};
-  await new Promise((resolve,reject)=>{teacherSocket.onopen=()=>{teacherSocket.send(JSON.stringify({type:"teacher_join",code:teacherClassCode}));resolve()};teacherSocket.onerror=()=>reject(Error("Cannot connect to the classroom server."))});
-  audioContext=new AudioContext();microphone=audioContext.createMediaStreamSource(stream);processor=audioContext.createScriptProcessor(4096,1,1);processor.onaudioprocess=e=>{if(teacherSocket.readyState===1)teacherSocket.send(JSON.stringify({type:"audio",audio:b64(down(e.inputBuffer.getChannelData(0),audioContext.sampleRate))}))};microphone.connect(processor);processor.connect(audioContext.destination);started=true;startAt=Date.now();$("teacherSetup").style.display="none";$("teacherLive").style.display="block";timer=setInterval(()=>{const s=Math.floor((Date.now()-startAt)/1000);$("teacherTimer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},1000);
+
+function editTranscript(action) {
+  const session = appService.getClassroom(action.dataset.sessionId);
+  const transcript = session?.transcripts.find((item) => item.id === action.dataset.transcriptId);
+  const form = document.querySelector('[data-form="save-transcript"]');
+  if (!transcript || !form) {
+    notify("Transcript could not be opened for editing.");
+    return;
+  }
+  form.elements.transcriptId.value = transcript.id;
+  form.elements.text.value = transcript.text;
+  form.elements.language.value = transcript.language;
+  form.querySelector('button[type="submit"]').textContent = "Save transcript changes";
+  form.scrollIntoView({ behavior: "smooth", block: "center" });
+  form.elements.text.focus();
 }
-$("startLectureBtn").onclick=()=>startWithVideoAndControls().catch(e=>err($("setupStatus"),e));
-$("teacherMuteBtn").onclick=()=>{teacherMuted=!teacherMuted;stream?.getAudioTracks().forEach(t=>t.enabled=!teacherMuted);$("teacherMuteBtn").textContent=teacherMuted?"Unmute microphone":"Mute microphone"};
-$("joinClassBtn").onclick=()=>{
-  const code=$("classCode").value.trim().toUpperCase();
-  const name=$("studentName").value.trim();
-  if(!code){$("studentJoinStatus").textContent="Enter the class code shared by your teacher.";return}
-  if(!name){$("studentJoinStatus").textContent="Enter your name.";return}
-  $("joinClassBtn").disabled=true;
-  $("studentJoinStatus").textContent="Connecting to the classroom...";
-  studentSocket?.close();studentSocket=new WebSocket(`${wsBase}/ws/student`);
-  studentPeer=makePeer(candidate=>studentSocket.send(JSON.stringify({type:"signal",signal:{kind:"candidate",candidate}})));
-  studentPeer.ontrack=e=>{$("studentVideo").srcObject=e.streams[0]};
-  studentSocket.onopen=()=>{studentSocket.send(JSON.stringify({type:"join",code,name,language:$("studentLang").value}));$("studentJoinStatus").textContent="Checking class code..."};
-  studentSocket.onerror=()=>{ $("joinClassBtn").disabled=false; err($("studentJoinStatus"),Error("Cannot connect to the classroom server. Check the backend URL.")); };
-  studentSocket.onclose=()=>{ if($("studentJoin").style.display!=="none") $("joinClassBtn").disabled=false; };
-  studentSocket.onmessage=async e=>{const m=JSON.parse(e.data);if(m.type==="ready"){studentSocket.send(JSON.stringify({type:"student_ready"}));$("studentClassLabel").textContent=`Class ${code}`;$("studentJoinStatus").textContent="Connected — waiting for teacher";$("studentJoin").style.display="none";$("studentLive").style.display="block"}if(m.type==="signal"&&m.signal?.kind==="offer"){await studentPeer.setRemoteDescription(m.signal.description);for(const candidate of studentIceQueue)await studentPeer.addIceCandidate(candidate);studentIceQueue=[];const answer=await studentPeer.createAnswer();await studentPeer.setLocalDescription(answer);studentSocket.send(JSON.stringify({type:"signal",signal:{kind:"answer",description:studentPeer.localDescription}}))}if(m.type==="signal"&&m.signal?.kind==="candidate"){if(studentPeer.remoteDescription)await studentPeer.addIceCandidate(m.signal.candidate);else studentIceQueue.push(m.signal.candidate)}if(m.type==="class_ended"){studentPeer?.close();studentSocket.close();$("studentJoin").style.display="block";$("studentLive").style.display="none";$("studentJoinStatus").textContent="The teacher ended this class. Join an active class to continue.";$("studentJoinStatus").className="status error";$("joinClassBtn").disabled=false}if(m.type==="speak_accepted"){speakingAllowed=true;$("studentSpeakStatus").textContent="Teacher accepted. Speak in your selected language.";startStudentSpeech()}if(m.type==="speak_revoked"){speakingAllowed=false;$("studentSpeakStatus").textContent="Teacher stopped your speaking access."}if(m.type==="subtitle"){ $("studentCurrentLine").textContent=m.translated;const h=document.createElement("div");h.textContent=m.translated;h.className=$("studentLang").value==="te"?"te":"hi";$("studentHistory").appendChild(h);const bytes=Uint8Array.from(atob(m.audio_base64),c=>c.charCodeAt(0));currentAudio=new Audio(URL.createObjectURL(new Blob([bytes],{type:"audio/wav"})));currentAudio.muted=studentMuted;await currentAudio.play()}if(m.type==="error"){ $("joinClassBtn").disabled=false; err($("studentJoinStatus"),Error(m.message)); }};
-};
-$("studentMuteBtn").onclick=()=>{studentMuted=!studentMuted;if(currentAudio)currentAudio.muted=studentMuted;$("studentMuteBtn").textContent=studentMuted?"Unmute audio":"Mute audio"};
-$("speakRequestBtn").onclick=()=>{studentSocket?.send(JSON.stringify({type:"speak_request"}));$("studentSpeakStatus").textContent="Speak request sent to teacher."};
-let studentRecorder,studentStream;
-async function startStudentSpeech(){if(studentRecorder)return;studentStream=await navigator.mediaDevices.getUserMedia({audio:true});studentRecorder=new AudioContext();const source=studentRecorder.createMediaStreamSource(studentStream),node=studentRecorder.createScriptProcessor(4096,1,1);node.onaudioprocess=e=>{if(speakingAllowed&&studentSocket?.readyState===1)studentSocket.send(JSON.stringify({type:"student_audio",audio:b64(down(e.inputBuffer.getChannelData(0),studentRecorder.sampleRate))}))};source.connect(node);node.connect(studentRecorder.destination)}
+
+async function performAction(action) {
+  const name = action.dataset.action;
+  const user = ["retry", "menu", "site-menu"].includes(name) ? null : appService.getUser();
+  if (name === "retry") {
+    render();
+  } else if (name === "logout") {
+    appService.signOut();
+    navigate("");
+  } else if (name === "menu") {
+    const nav = document.querySelector(".app-nav");
+    const open = nav?.classList.toggle("nav-open") || false;
+    action.setAttribute("aria-expanded", String(open));
+  } else if (name === "site-menu") {
+    const nav = document.querySelector("#site-navigation");
+    const open = nav?.classList.toggle("site-nav-open") || false;
+    action.setAttribute("aria-expanded", String(open));
+  } else if (name === "start-session") {
+    appService.setClassroomStatus(action.dataset.sessionId, "live", user);
+    notify("Classroom started. Students can join with its code.");
+  } else if (name === "end-session") {
+    if (!window.confirm("End this classroom? Students will keep the saved transcripts, but cannot rejoin.")) return;
+    appService.setClassroomStatus(action.dataset.sessionId, "ended", user);
+    notify("Classroom ended and saved to your history.");
+  } else if (name === "delete-session") {
+    if (!window.confirm("Delete this classroom and its transcripts, participants, and speaking requests? This cannot be undone.")) return;
+    appService.deleteClassroom(action.dataset.sessionId, user);
+    notify("Classroom and its local data were deleted.");
+    if (route() === "live") navigate(user.role);
+  } else if (name === "copy-code") {
+    if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable here. Copy the code shown in the classroom card.");
+    await navigator.clipboard.writeText(action.dataset.code);
+    notify(`Join code ${action.dataset.code} copied.`);
+  } else if (name === "request-speaking") {
+    appService.requestSpeaking(action.dataset.sessionId, user);
+    notify("Speaking request sent to the teacher.");
+  } else if (name === "speaking-approve" || name === "speaking-decline") {
+    appService.updateSpeakingRequest(action.dataset.sessionId, action.dataset.requestId, name === "speaking-approve" ? "approved" : "declined", user);
+    notify(name === "speaking-approve" ? "Speaking request approved." : "Speaking request rejected.");
+  } else if (name === "edit-transcript") {
+    editTranscript(action);
+  } else if (name === "delete-transcript") {
+    if (!window.confirm("Delete this saved transcript? This cannot be undone.")) return;
+    appService.deleteTranscript(action.dataset.sessionId, action.dataset.transcriptId, user);
+    notify("Transcript deleted.");
+  } else if (name === "export-transcript") {
+    exportTranscript(action.dataset.sessionId, action.dataset.transcriptId);
+    notify("Transcript export started.");
+  } else if (name === "export-all") {
+    exportTranscript(action.dataset.sessionId);
+    notify("Session transcript export started.");
+  } else if (name === "clear-transcript") {
+    const form = action.closest("form");
+    form?.reset();
+    if (form) {
+      form.elements.transcriptId.value = "";
+      form.querySelector('button[type="submit"]').textContent = "Save transcript";
+    }
+  } else if (name === "start-recognition") {
+    startSpeechRecognition();
+  } else if (name === "stop-recognition") {
+    speechRecognition?.stop();
+  }
+}
+
+document.addEventListener("click", (event) => {
+  const action = event.target.closest("[data-action]");
+  if (!action) return;
+  performAction(action).catch((error) => notify(error.message || "That action could not be completed."));
+});
+
+document.addEventListener("submit", async (event) => {
+  const form = event.target.closest("[data-form]");
+  if (!form) return;
+  event.preventDefault();
+  const data = new FormData(form);
+  const submit = form.querySelector('button[type="submit"]');
+  const originalLabel = submit?.textContent.trim();
+  if (submit) {
+    submit.disabled = true;
+    submit.textContent = "Saving…";
+  }
+  try {
+    if (form.dataset.form === "signup" || form.dataset.form === "login") {
+      const email = String(data.get("email") || "").trim();
+      const password = String(data.get("password") || "");
+      let user;
+      if (form.dataset.form === "signup") {
+        const name = String(data.get("name") || "").trim();
+        const role = String(data.get("role") || "");
+        validateRegistration({ email, password, name, role });
+        user = await appService.registerAccount({ email, password, name, role });
+      } else {
+        validateCredentials({ email, password });
+        user = await appService.authenticateAccount({ email, password });
+      }
+      notify(`Signed in as ${user.role}. Your account stays in this browser.`);
+      navigate(user.role);
+      return;
+    }
+    if (form.dataset.form === "create-session") {
+      const title = String(data.get("title") || "").trim();
+      const subject = String(data.get("subject") || "").trim();
+      const session = appService.createClassroom({ title, subject, language: String(data.get("language")), teacher: appService.getUser() });
+      navigate(`live?session=${encodeURIComponent(session.id)}`);
+      notify(`Classroom created. Share code ${session.code} with students.`);
+    } else if (form.dataset.form === "edit-session") {
+      const title = String(data.get("title") || "").trim();
+      appService.updateClassroom(form.dataset.sessionId, {
+        title,
+        subject: String(data.get("subject") || ""),
+        language: String(data.get("language")),
+      }, appService.getUser());
+      notify("Classroom details saved.");
+    } else if (form.dataset.form === "join-class") {
+      const code = String(data.get("code") || "").trim();
+      const session = appService.joinClassroom(code, String(data.get("language")), appService.getUser());
+      navigate(`live?session=${encodeURIComponent(session.id)}`);
+      notify(`Joined ${session.title}.`);
+    } else if (form.dataset.form === "save-transcript") {
+      const text = String(data.get("text") || "").trim();
+      const sessionId = form.dataset.sessionId;
+      const wasEditing = Boolean(String(data.get("transcriptId") || ""));
+      appService.saveTranscript({
+        sessionId,
+        transcriptId: String(data.get("transcriptId") || ""),
+        text,
+        language: String(data.get("language")),
+        user: appService.getUser(),
+      });
+      notify(wasEditing ? "Transcript changes saved." : "Transcript saved to this classroom.");
+    }
+  } catch (error) {
+    const selector = {
+      signup: "[data-error]",
+      login: "[data-error]",
+      "create-session": "[data-create-error]",
+      "join-class": "[data-join-error]",
+      "save-transcript": "[data-transcript-error]",
+    }[form.dataset.form] || ".inline-form-status";
+    showFormError(form, error.message || "The change could not be saved.", selector);
+  } finally {
+    if (submit && submit.isConnected) {
+      submit.disabled = false;
+      submit.textContent = originalLabel || "Save";
+    }
+  }
+});
+
+window.addEventListener("hashchange", () => {
+  if (!location.hash || location.hash === "#" || location.hash.startsWith("#/")) {
+    render();
+    return;
+  }
+  document.querySelector("#site-navigation")?.classList.remove("site-nav-open");
+  document.querySelector('[data-action="site-menu"]')?.setAttribute("aria-expanded", "false");
+});
+window.addEventListener("storage", (event) => {
+  try {
+    if (event.key === storageKeys.classrooms) {
+      render();
+    } else if (event.key === storageKeys.preferences) {
+      const user = appService.getUser();
+      if (!user) return;
+      document.querySelectorAll("[data-preference]").forEach((field) => {
+        field.value = appService.getPreference(user.email, field.dataset.preference, field.value);
+      });
+    }
+  } catch (error) {
+    notify(error.message || "Browser data could not be synchronized.");
+  }
+});
+window.addEventListener("bhashasetu:change", (event) => {
+  if (event.detail?.key === storageKeys.classrooms) render();
+});
+document.addEventListener("change", (event) => {
+  const field = event.target.closest("[data-preference]");
+  if (!field) return;
+  try {
+    const user = appService.getUser();
+    if (!user) return;
+    appService.setPreference(user.email, field.dataset.preference, field.value);
+  } catch (error) {
+    notify(error.message || "Preference could not be saved.");
+  }
+});
+render();
