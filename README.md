@@ -1,156 +1,241 @@
-# BhashaSetu
+<div align="center">
+  <h1>BhashaSetu</h1>
+  <p><strong>A shared classroom space for original lesson text.</strong></p>
+  <p>Create a classroom, bring learners together, and keep transcripts close to the lesson.</p>
+</div>
 
-BhashaSetu is a browser-local classroom workspace. Teachers can create and
-manage classrooms; students can join with a code, request permission to speak,
-and access saved transcripts in English, Hindi, or Telugu.
+---
 
-This frontend is not production-ready authentication or a multi-device
-classroom service. Accounts and classroom data remain in one browser profile.
-There is no backend, shared server persistence, real-time service, or
-translation provider connected.
+BhashaSetu currently contains a **browser-local classroom workspace** and a
+separate **FastAPI real-time speech prototype**. They live in the same
+repository, but the current frontend does not connect to the backend.
 
-## Run locally
+> **Project status:** this is a working prototype, not a production-ready
+> service. Local browser accounts are not secure authentication, classroom
+> state in the backend is in memory, and real-time speech features require a
+> Sarvam API key.
 
-No package installation, API key, environment file, build step, or backend
-process is required. From the repository root, run:
+## At a glance
+
+| Area | What is here |
+| --- | --- |
+| Frontend | Responsive HTML, CSS, and native JavaScript modules |
+| Browser workflows | Local signup/sign-in, teacher and student workspaces, classroom participation, transcript editing and export |
+| Languages | English, Hindi, and Telugu transcript selection |
+| Real-time backend | FastAPI REST routes and teacher/student WebSockets |
+| Speech services | Sarvam speech recognition, translation, and text-to-speech integration in the backend |
+| Persistence | Browser `localStorage` for the frontend; process memory for backend classroom state |
+
+Hindi and Telugu are transcript languages in the current frontend. It does not
+display translated output. The backend has separate Sarvam-powered translation
+code, but it is not wired into the frontend workspace.
+
+## Contents
+
+- [Features](#features)
+- [Repository layout](#repository-layout)
+- [Run the frontend](#run-the-frontend)
+- [Run the FastAPI backend](#run-the-fastapi-backend)
+- [Backend routes and messages](#backend-routes-and-messages)
+- [Architecture and current boundaries](#architecture-and-current-boundaries)
+- [Data, security, and limitations](#data-security-and-limitations)
+- [Checks](#checks)
+
+## Features
+
+### Browser-local frontend
+
+- Create teacher and student accounts and sign in/out in the current browser.
+- Create, edit, start, end, and delete classrooms with locally generated join
+  codes.
+- Join a classroom, request speaking permission, and approve or reject
+  requests from the teacher workspace.
+- Create, edit, save, delete, and export original transcripts.
+- Select English, Hindi, or Telugu for transcript text.
+- Use browser speech recognition where supported and permitted; typing remains
+  available otherwise.
+- Synchronize classroom changes between same-origin tabs using browser storage
+  events.
+
+The frontend starts with real empty states and shows only counts derived from
+saved browser data. It does not seed classroom, participant, transcript, or
+translation records.
+
+### FastAPI real-time prototype
+
+- Create and look up an active classroom code through HTTP routes.
+- Connect teacher and students over WebSockets.
+- Stream speech to Sarvam for recognition, translate supported speech, and
+  return translated subtitles and synthesized audio to connected students.
+- Request speaking permission and allow the teacher to accept or revoke it.
+
+## Repository layout
+
+```text
+BhashaSetu/
+├── main.py                         # Uvicorn entry point
+├── requirements.txt                # Python dependencies
+├── backend/
+│   └── app/
+│       ├── main.py                 # FastAPI app and router registration
+│       ├── config.py               # Sarvam settings
+│       ├── hub.py                  # In-memory active-classroom state
+│       ├── routers/
+│       │   ├── pages.py            # Frontend, health, and classroom HTTP routes
+│       │   ├── teacher.py          # Teacher WebSocket
+│       │   └── student.py          # Student WebSocket
+│       └── services/
+│           ├── pipeline.py         # Speech and translation message flow
+│           └── sarvam.py           # Sarvam HTTP/WebSocket client
+├── static/
+│   ├── index.html
+│   ├── css/style.css
+│   └── js/
+│       ├── app.js                  # Hash routing and UI event handling
+│       ├── components/
+│       ├── data/
+│       ├── domain/                 # Models and validation
+│       ├── layouts/
+│       ├── pages/
+│       ├── repositories/           # Browser-local persistence adapter
+│       └── services/               # App service and future API scaffolding
+└── tests/
+    └── appService.test.mjs         # Frontend service and persistence tests
+```
+
+## Run the frontend
+
+The frontend uses native browser modules. It has no npm dependencies or
+frontend build step.
+
+From the repository root, start a static server:
 
 ```powershell
 python -m http.server 5173
 ```
 
-Open <http://localhost:5173/static/index.html>. If starting the server from
-outside the repository root, point it at the project explicitly:
+Open <http://127.0.0.1:5173/static/index.html>.
+
+If the server returns `404` for `/static/index.html`, make sure its working
+directory is the repository root—the directory containing the `static`
+folder—or start it with an explicit document root:
 
 ```powershell
 python -m http.server 5173 --directory "D:\Bhasha\BhashaSetu"
 ```
 
-The existing Python backend is not required for these frontend workflows and
-has not been modified.
+The FastAPI server also serves the frontend at `/` and `/static/*` when it is
+run from the repository root.
 
-## Current workflows
+## Run the FastAPI backend
 
-- Create a local teacher or student account, sign in, and sign out. Each tab
-  retains its own signed-in identity across refreshes.
-- Teachers create, edit, start, end, and delete classrooms; classroom codes
-  are generated uniquely within the current browser data.
-- Students join using a classroom code and submit speaking requests. Teachers
-  can approve or reject requests.
-- Classroom participants, session history, and saved transcripts are based
-  only on data actually stored in this browser. New accounts start with useful
-  empty states rather than seeded records.
-- Create, edit, save, delete, and export original transcript text. Hindi and
-  Telugu are transcript languages; translated output is unavailable until a
-  translation provider is connected.
-- Optional browser speech recognition uses `SpeechRecognition` or
-  `webkitSpeechRecognition` where available. It requires browser support and
-  microphone permission; a browser vendor may process speech. Typing remains
-  available when speech recognition is unsupported or denied.
+Use Python 3.10 or later. From the repository root, create a virtual
+environment and install the declared dependency ranges:
 
-## Architecture
-
-```text
-static/
-├── index.html
-├── css/style.css
-└── js/
-    ├── app.js                         # hash routing, UI events, view updates
-    ├── components/                    # shared UI renderers
-    ├── data/languageCatalog.js        # supported transcript languages
-    ├── domain/                        # application models and validation
-    ├── layouts/
-    ├── pages/
-    ├── repositories/
-    │   └── localStorageRepository.js  # browser persistence adapter
-    └── services/
-        ├── appService.js              # account/classroom use cases
-        ├── apiClient.js               # future HTTP client; not configured or called
-        └── apiContracts.js            # proposed endpoint contract catalog
-tests/
-└── appService.test.mjs
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-Pages call the application service; persistence is isolated in a repository
-adapter. `createAppService` accepts a repository interface, so a future HTTP
-service can replace local persistence without changing page renderers. The
-central HTTP client and endpoint catalog describe an integration boundary
-only; the application does not call any endpoint that does not exist.
+Set `SARVAM_API_KEY` in `.env` to enable the backend's Sarvam speech and
+translation connections. The key is not needed to start the server or use the
+separate browser-local workflows. Keep real credentials out of source control;
+`.env` is ignored by Git.
 
-## Local persistence and security limitations
+Start the server:
 
-Accounts, salted PBKDF2 password hashes, per-tab sign-in state, classrooms,
-participants, speaking requests, transcripts, and language preferences are
-stored in `localStorage` (with the per-tab identifier in `sessionStorage`).
-Same-origin tabs receive classroom updates using the browser `storage` event.
-This does not synchronize data between devices or browser profiles. Use the
-browser's site-data controls to remove local records.
+```powershell
+python -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
+```
 
-Password hashing and browser-side role checks are convenience features only.
-Users can inspect or change browser storage; it must not be treated as secure
-authentication, authorization, or durable storage. Do not use a password
-shared with another service. Production requires server-side authentication,
-authorization, storage, and real-time communication.
+Then open <http://127.0.0.1:8000/>. Check <http://127.0.0.1:8000/health> for
+the server status and whether a Sarvam key was detected. A detected key does
+not guarantee the external service is reachable or that a request will
+succeed.
 
-## Proposed backend API contract
+## Backend routes and messages
 
-These are proposed shapes for a future integration, not implemented endpoints.
-An authenticated API should derive access rights from the server-side user
-identity rather than trust client-provided roles or IDs. JSON error responses
-should use `{ "code": "ERROR_CODE", "message": "Readable explanation" }`.
+### HTTP
 
-| Area | Method and path | Request | Response |
+| Method | Path | Purpose | Shape |
 | --- | --- | --- | --- |
-| Register | `POST /auth/register` | `{ name, email, password, role }` | `{ user, accessToken, refreshToken }` |
-| Login | `POST /auth/login` | `{ email, password }` | `{ user, accessToken, refreshToken }` |
-| Logout | `POST /auth/logout` | `{ refreshToken }` | `{ success: true }` |
-| Current user | `GET /auth/me` | Bearer access token | `{ user }` |
-| List classrooms | `GET /classrooms` | Optional status/owner/participant filters | `{ items: Classroom[], nextCursor }` |
-| Create classroom | `POST /classrooms` | `{ title, subject, language }` | `{ classroom }` |
-| Read classroom | `GET /classrooms/:classroomId` | Classroom ID | `{ classroom }` |
-| Edit classroom | `PATCH /classrooms/:classroomId` | `{ title?, subject?, language? }` | `{ classroom }` |
-| Start/end classroom | `POST /classrooms/:classroomId/start` or `/end` | `{}` | `{ classroom }` |
-| Delete classroom | `DELETE /classrooms/:classroomId` | Classroom ID | `204 No Content` |
-| Join classroom | `POST /classrooms/join` | `{ code, preferredLanguage }` | `{ classroom, participant }` |
-| List participants | `GET /classrooms/:classroomId/participants` | Classroom ID | `{ items: Participant[] }` |
-| Speaking request | `POST /classrooms/:classroomId/speaking-requests` | `{}` | `{ request }` |
-| List speaking requests | `GET /classrooms/:classroomId/speaking-requests` | Classroom ID | `{ items: SpeakingRequest[] }` |
-| Approve/reject request | `PATCH /classrooms/:classroomId/speaking-requests/:requestId` | `{ status: "approved" \| "declined" }` | `{ request }` |
-| List transcripts | `GET /classrooms/:classroomId/transcripts` | Classroom ID | `{ items: Transcript[] }` |
-| Create transcript | `POST /classrooms/:classroomId/transcripts` | `{ text, language }` | `{ transcript }` |
-| Edit transcript | `PATCH /classrooms/:classroomId/transcripts/:transcriptId` | `{ text, language }` | `{ transcript }` |
-| Delete transcript | `DELETE /classrooms/:classroomId/transcripts/:transcriptId` | Transcript ID | `204 No Content` |
-| Translate text | `POST /translations` | `{ text, sourceLanguage, targetLanguage }` | `{ text, sourceLanguage, targetLanguage, provider }` |
+| `GET` | `/health` | Report server status and Sarvam configuration | `{ "status": "ok", "sarvam_configured": "true" }` |
+| `POST` | `/api/classes` | Create the current active classroom | Request `{ "name": "..." }`; response `{ "code": "...", "name": "..." }` |
+| `GET` | `/api/classes/{code}` | Check whether a code is active | `{ "exists": true, "name": "..." }` |
 
-`static/js/domain/models.js` documents the current user, classroom, participant,
-speaking-request, and transcript model fields. The endpoint catalog in
-`static/js/services/apiContracts.js` is the machine-readable counterpart to
-this table.
+### WebSockets
+
+| Path | Initial message | Supported client messages |
+| --- | --- | --- |
+| `/ws/teacher` | `{ "type": "teacher_join", "code": "..." }` | `audio`, `stop`, `signal`, `accept_speak`, `mute_student` |
+| `/ws/student` | `{ "type": "join", "code": "...", "language": "hi" or "te", "name": "..." }` | `student_ready`, `signal`, `speak_request`, `student_audio` |
+
+The server sends events such as `ready`, `students`, `transcript_partial`,
+`transcript_final`, `subtitle`, `speak_accepted`, `speak_revoked`, `error`, and
+`class_ended`. Audio and translation messages depend on the Sarvam services.
+
+## Architecture and current boundaries
+
+```text
+Browser UI
+  ├── pages and components
+  └── appService
+        └── localStorageRepository
+
+FastAPI prototype (separate integration)
+  ├── HTTP classroom and health routes
+  ├── teacher/student WebSockets
+  └── Sarvam speech, translation, and TTS services
+```
+
+Frontend pages use the application service instead of accessing browser
+storage directly. The repository adapter owns local persistence, and
+`createAppService` accepts a repository interface.
+
+`static/js/services/apiClient.js` and `apiContracts.js` are integration
+scaffolding only. The current app does not call the FastAPI routes or these
+future contracts. In particular, the proposed auth, transcript, and
+translation HTTP contracts in that catalog are **not implemented by the
+current backend**.
+
+## Data, security, and limitations
+
+- Frontend accounts, salted PBKDF2 password hashes, per-tab sign-in state,
+  classrooms, participation, speaking requests, transcripts, and preferences
+  are stored in this browser profile. Same-origin tabs can see classroom
+  updates; other devices and browser profiles cannot.
+- Browser-side role checks and password hashing are not production
+  authentication or authorization. Users can inspect or modify browser
+  storage.
+- Backend classroom state is held in one in-memory hub. It is not a database,
+  supports one active classroom per server process, and is lost when the
+  process restarts.
+- The backend has no user authentication or persistent storage. Its current
+  CORS configuration allows all origins; review and restrict it before any
+  deployment.
+- Real-time transcription/translation and speech synthesis depend on
+  `SARVAM_API_KEY`, network access, and the external Sarvam service.
+- Browser speech recognition is a separate optional browser feature; browser
+  vendors may process its audio.
+- The frontend and backend are not yet integrated. Do not treat either
+  browser-local data or the in-memory backend as a production classroom
+  service.
 
 ## Checks
 
-Run the focused service and persistence tests with Node.js:
+Run the frontend application-service tests with Node.js 22.7 or later:
 
 ```powershell
-node --experimental-default-type=module --test tests/appService.test.mjs
+node --test tests/appService.test.mjs
 ```
 
-The repository does not currently define a frontend build or lint command:
-the app uses native browser ES modules, HTML, and CSS and has no npm
-manifest. JavaScript syntax can be checked with:
+Check frontend JavaScript syntax:
 
 ```powershell
 Get-ChildItem .\static\js -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
 ```
 
-## Future integration steps
-
-1. Implement the documented server API with server-side validation,
-   authentication, authorization, and persistent storage.
-2. Add an HTTP-backed repository adapter that implements the application
-   service's repository operations and configure its base URL outside source
-   control.
-3. Add a real-time transport for classroom changes and speaking requests.
-4. Connect an approved translation provider and expose honest loading,
-   provider-error, and unavailable states.
-5. Add integration tests against the implemented server before describing
-   authentication, synchronization, or translation as production features.
+There is no configured frontend bundler, lint command, or backend test suite
+in this repository. The frontend is served as native ES modules.
