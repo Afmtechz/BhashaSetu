@@ -6,13 +6,13 @@ export function landingPage() {
   </div></header>
   <main>
     <section class="hero page-width">
-      <div class="hero-copy"><p class="eyebrow">A little more room to understand</p>
-        <h1>Keep every classroom’s original words close to the lesson.</h1>
+      <div class="hero-copy"><p class="eyebrow">LANGUAGE · CLASSROOM · CONNECTION</p>
+        <h1>Every lesson, in your own words.</h1>
         <p class="hero-lede">Create classrooms, invite students with a code, and save editable transcripts in English, Hindi, or Telugu.</p>
-        <div class="hero-actions"><a class="button button-primary" href="#/signup">Create your account <span aria-hidden="true">→</span></a><span class="micro-note">Browser-local · transcripts stay on this device</span></div>
+        <div class="hero-actions"><a class="button button-primary" href="#/signup">Get started <span aria-hidden="true">→</span></a><span class="micro-note">Browser-local · transcripts stay on this device</span></div>
       </div>
       <article class="lesson-frame" aria-label="Transcript workspace availability">
-        <div class="frame-top"><div><span class="frame-kicker">TRANSCRIPT WORKSPACE</span><h2>Start with a blank page</h2></div><span class="live-label">ON THIS DEVICE</span></div>
+        <div class="frame-top"><div><span class="frame-kicker">BHASHASETU / WORKSPACE</span><h2>Classroom studio</h2></div><span class="live-label">LOCAL MODE</span></div>
         <div class="frame-meta"><span>English · Hindi · Telugu</span><span>Original text only</span></div>
         <div class="lesson-rule"></div>
         <div class="caption-row"><span class="language-label">SAVED TRANSCRIPTS</span><p>No transcript has been saved to this classroom yet.</p></div>
