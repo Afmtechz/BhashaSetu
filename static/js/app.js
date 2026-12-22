@@ -3,7 +3,8 @@ import { appService } from "./services/appService.js";
 import { storageKeys } from "./repositories/localStorageRepository.js";
 import { validateCredentials, validateRegistration } from "./domain/validation.js";
 import { landingPage } from "./pages/LandingPage.js";
-import { authPage } from "./pages/AuthPage.js";
+import { loginPage } from "./pages/LoginPage.js";
+import { signupPage } from "./pages/SignupPage.js";
 import { teacherDashboard } from "./pages/TeacherDashboard.js";
 import { studentDashboard } from "./pages/StudentDashboard.js";
 import { translationWorkspacePage } from "./pages/TranslationWorkspacePage.js";
@@ -53,7 +54,7 @@ function render() {
       return;
     }
     if (current === "login" || current === "signup") {
-      app.innerHTML = authPage(current);
+      app.innerHTML = current === "login" ? loginPage() : signupPage();
     } else if (current === "teacher") {
       app.innerHTML = appLayout(user, teacherDashboard(user));
     } else if (current === "student") {
