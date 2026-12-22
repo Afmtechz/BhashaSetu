@@ -12,7 +12,7 @@ function sessionCard(session, user) {
   const isEnded = session.status === "ended";
   return `<article class="panel managed-session">
     <div class="managed-session-heading"><div><p class="eyebrow">${escapeHtml(session.code)} · ${escapeHtml(session.status.toUpperCase())}</p><h2>${escapeHtml(session.title)}</h2><p>${escapeHtml(session.subject || "Classroom session")} · ${escapeHtml(languageName(session.language))}</p></div><span class="session-mark">${session.participants.length}</span></div>
-    <div class="managed-session-actions"><a class="button button-outline button-small" href="#/live?session=${encodeURIComponent(session.id)}">Open workspace</a><button class="button button-outline button-small" data-action="copy-code" data-code="${escapeHtml(session.code)}">Copy join code</button>
+    <div class="managed-session-actions"><a class="button button-outline button-small" target="_blank" rel="opener" href="#/live?session=${encodeURIComponent(session.id)}">Open workspace</a><button class="button button-outline button-small" data-action="copy-code" data-code="${escapeHtml(session.code)}">Copy join code</button>
       ${!isLive && !isEnded ? `<button class="button button-primary button-small" data-action="start-session" data-session-id="${escapeHtml(session.id)}">Start class</button>` : ""}
       ${isLive ? `<button class="button button-outline button-small" data-action="end-session" data-session-id="${escapeHtml(session.id)}">End class</button>` : ""}
       <button class="text-button destructive-text" data-action="delete-session" data-session-id="${escapeHtml(session.id)}">Delete</button>
@@ -26,7 +26,7 @@ function sessionCard(session, user) {
     <div class="managed-sections">
       <details class="managed-details"><summary>Joined students <span class="mono detail-count">${session.participants.length}</span></summary>${participantList(session)}</details>
       <details class="managed-details"><summary>Speaking requests <span class="mono detail-count">${session.speakingRequests.filter((request) => request.status === "pending").length} pending</span></summary>${speakingRequestList(session)}</details>
-      <details class="managed-details"><summary>Saved transcripts <span class="mono detail-count">${session.transcripts.length}</span></summary>${transcriptList(session, user)}<a class="inline-link managed-link" href="#/live?session=${encodeURIComponent(session.id)}">Manage transcripts <span aria-hidden="true">→</span></a></details>
+      <details class="managed-details"><summary>Saved transcripts <span class="mono detail-count">${session.transcripts.length}</span></summary>${transcriptList(session, user)}<a class="inline-link managed-link" target="_blank" rel="opener" href="#/live?session=${encodeURIComponent(session.id)}">Manage transcripts <span aria-hidden="true">→</span></a></details>
     </div>
     ${isEnded ? `<p class="small-print">Ended ${escapeHtml(new Date(session.endedAt).toLocaleString())}. This classroom remains in your history.</p>` : ""}
   </article>`;
