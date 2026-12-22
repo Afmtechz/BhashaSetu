@@ -478,3 +478,46 @@ body { background: radial-gradient(ellipse at 90% 8%, #d9f5ff 0, transparent 32%
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Toko-inspired editorial product direction: ink, coral, and warm white */
+:root { --paper:#fffaf8; --sand:#ffebe6; --line:#efd9d3; --line-strong:#d8b9b1; --ink:#201715; --muted:#68534e; --accent:#d82b19; --accent-soft:#ffe3dc; --white:#fff; --serif:"DM Sans",sans-serif; }
+body { background:#fffaf8; }
+.site-header { background:#fffaf8ed; position:sticky; top:0; z-index:10; }
+.hero { min-height: min(720px, 85vh); gap:clamp(30px,6vw,90px); }
+.hero h1 { font-family:var(--sans); font-size:clamp(52px,7vw,100px); font-weight:700; line-height:.98; letter-spacing:-.075em; }
+.hero-copy .eyebrow { color:var(--accent); font-weight:700; }
+.hero-lede { font-size:18px; }
+.button { border-radius:999px; }
+.button-primary { background:#e82d18; color:#fff; }
+.button-primary:hover { background:#b91d0e; }
+.site-nav a:not(.button):hover, .inline-link { color:var(--accent); }
+.brand-mark { background:#ffe1d8; color:#d82b19; border-color:#ffc4b7; border-radius:50%; }
+.hero .lesson-frame { background:#e92e19; color:#fff; border:0; border-radius:32px; padding:18px; box-shadow:0 22px 55px #a82c1829; position:relative; overflow:hidden; }
+.lesson-frame .frame-top { background:#f64d38; border-radius:20px 20px 0 0; padding:24px; }
+.lesson-frame .frame-top h2 { font-size:clamp(24px,3vw,40px); letter-spacing:-.06em; color:white; }
+.lesson-frame .frame-kicker, .lesson-frame .frame-meta, .lesson-frame .frame-bottom, .lesson-frame .live-label { color:#fff; }
+.lesson-frame .frame-meta { padding:12px 24px; background:#c72513; }
+.lesson-frame .caption-row { background:#fff5f1; color:#301b16; padding:18px 24px; margin:8px 0; border-radius:16px; }
+.lesson-frame .language-label { color:#b62716; }
+.lesson-frame .translation-unavailable { color:#68534e; }
+.lesson-frame .frame-bottom { padding:12px 8px; }
+.lesson-frame .lesson-rule { display:none; }
+.intro-band, .classroom-band { background:#ffe4dc; }
+.editorial-section h2, .classroom-band h2, .closing h2 { font-family:var(--sans); font-weight:700; letter-spacing:-.06em; }
+.classroom-note { background:#ed3824; color:#fff; border-radius:28px; }
+.step-row { border-radius:16px; transition:transform .3s ease, background .3s ease; }
+.step-row:hover { transform:translateX(8px); background:#ffe4dc; }
+.panel, .auth-panel, .managed-session { border-radius:24px; }
+.auth-shell { background:radial-gradient(ellipse at 5% 15%,#ffb7a8,transparent 45%),radial-gradient(ellipse at 95% 85%,#ff8e76,transparent 42%),#fff1ec; }
+.auth-panel { border-color:#f0c3b8; }
+.role-option:has(input:checked) { background:#ffe4dc; border-color:#d82b19; }
+:focus-visible { outline-color:#d82b19; }
+@keyframes coral-drift { 0%,100% { transform:translateY(0) rotate(0); } 50% { transform:translateY(-9px) rotate(1deg); } }
+@keyframes studio-reveal { from { opacity:0; transform:translateY(20px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes signal-ring { 0%,100% { box-shadow:0 0 0 0 #f34b3533; } 50% { box-shadow:0 0 0 8px #f34b3500; } }
+.hero .lesson-frame { animation:studio-reveal .7s ease both, coral-drift 7s 1s ease-in-out infinite; }
+.brand-mark, .live-dot { animation:signal-ring 3s ease-in-out infinite; }
+.button-primary { transition:transform .25s ease, box-shadow .25s ease, background .25s ease; }
+.button-primary:hover { transform:translateY(-4px) scale(1.02); box-shadow:0 10px 24px #d82b1940; }
+@media (max-width: 760px) { .hero { min-height:auto; } .hero h1 { font-size:clamp(48px,12vw,72px); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
