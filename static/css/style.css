@@ -450,3 +450,31 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* BhashaSetu: vibrant indigo, violet and cyan theme */
+:root {
+  --paper: #f5f5ff; --sand: #e9e8ff; --line: #d9d8f2;
+  --line-strong: #bdbbe5; --ink: #201c42; --muted: #514d70;
+  --accent: #5535d6; --accent-soft: #e9e3ff; --white: #ffffff;
+}
+body { background: radial-gradient(ellipse at 90% 8%, #d9f5ff 0, transparent 32%), radial-gradient(ellipse at 5% 30%, #e9dcff 0, transparent 35%), var(--paper); background-attachment: fixed; }
+.site-header, .app-header { background: #ffffffd9; backdrop-filter: blur(14px); }
+.button-primary { background: linear-gradient(115deg, #5535d6, #7637d9); color: white; }
+.button-primary:hover { background: linear-gradient(115deg, #4025b6, #6126bb); }
+.button:not(:disabled):hover { box-shadow: 0 8px 22px #5535d633; }
+.brand-mark { background: #ede6ff; border-color: #c7baff; }
+:focus-visible { outline-color: #5535d6; }
+.hero .lesson-frame, .panel, .auth-panel { border-color: #d3cafa; box-shadow: 0 12px 35px #4534a015; }
+.hero .lesson-frame { background: linear-gradient(145deg, #fff, #f2edff); }
+.auth-shell { background: radial-gradient(ellipse at 10% 20%, #c5eaff, transparent 42%), radial-gradient(ellipse at 90% 70%, #e3caff, transparent 42%); }
+.auth-panel { background: #ffffffed; animation: auth-arrive .65s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes auth-arrive { from { opacity: 0; transform: translateY(24px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes color-breathe { 0%,100% { filter: drop-shadow(0 0 0 #7954ff00); } 50% { filter: drop-shadow(0 0 9px #7954ff55); } }
+.brand-mark { animation: color-breathe 4s ease-in-out infinite; }
+.panel, .lesson-frame, .auth-panel { transition: box-shadow .3s ease, border-color .3s ease; }
+.role-option { transition: transform .2s ease, background .2s ease; }
+.role-option:hover { transform: translateY(-3px); background: #eee8ff; }
+.role-option:has(input:checked) { background: #e9e3ff; border-color: #5535d6; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
