@@ -150,46 +150,55 @@ browser code or sent to students.
 
 ## 🚀 Quick start
 
-### 1. Open PowerShell
+### Windows (PowerShell)
+
+From the repository/project directory (`NewBhashaSetu/BhashaSetu`), run:
 
 ```powershell
-cd "C:\Users\Sohan\OneDrive\Desktop\Test"
-```
+# 1. Create and activate a virtual environment
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 
-### 2. Install backend dependencies
-
-```powershell
+# 2. Install dependencies
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-```
 
-### 3. Create your environment file
-
-```powershell
+# 3. Create the local environment file
 Copy-Item .env.example .env
 ```
 
-Open `.env` and replace the placeholder with your Sarvam API key.
+Open `.env` and replace `your_sarvam_subscription_key` with your Sarvam API key.
+You can run the app without a key for a basic UI/health check, but speech
+translation and text-to-speech will not work.
 
-### 4. Start the server
+Start the server:
 
 ```powershell
-python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Keep this terminal window open.
+Keep the terminal open. Then visit:
 
-### 5. Open the website
+- App: <http://127.0.0.1:8000/>
+- Health check: <http://127.0.0.1:8000/health>
 
-On the same computer, open:
+To stop the server, press `Ctrl+C`.
 
-```text
-http://127.0.0.1:8000
-```
+> Run commands from the folder that contains `main.py`, `requirements.txt`,
+> `backend/`, and `static/`. Running Uvicorn from a different working directory
+> can prevent the server from locating static files.
 
-The backend also exposes a health check:
+### macOS / Linux
 
-```text
-http://127.0.0.1:8000/health
+```bash
+cd NewBhashaSetu/BhashaSetu
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+cp .env.example .env
+# Edit .env and add your Sarvam API key
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 Expected response:
