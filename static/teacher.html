@@ -89,7 +89,7 @@
           </div>
         </div>
         <div class="topbar-right">
-          <span class="badge badge-pending"><span class="status-dot"></span> Backend Disconnected</span>
+          <span class="badge badge-pending" id="backendStatus"><span class="status-dot"></span> Checking backend</span>
           <a href="/static/classroom.html" class="btn btn-primary btn-sm">Open Classroom</a>
         </div>
       </header>
@@ -292,7 +292,7 @@
                 <div class="code-label">Generated Code</div>
                 <div class="code-value is-placeholder" id="activeClassCode">------</div>
                 <p style="font-size:12.5px; color:var(--text-muted);">
-                  Real class codes will appear here once <code style="color:var(--cyan);font-family:var(--font-mono);font-size:11.5px;">POST /api/classes</code> is wired in <code style="color:var(--cyan);font-family:var(--font-mono);font-size:11.5px;">services.js</code>.
+                  Share this code with students so they can join your classroom.
                 </p>
                 <div class="code-actions">
                   <button type="button" class="btn btn-glass btn-sm" id="copyClassCodeBtn">
@@ -304,7 +304,7 @@
 
               <div class="notice notice-info" style="margin-top:18px;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-                <span>No fake class codes are generated in the frontend. Teammates can connect the existing FastAPI route <code>POST /api/classes</code> directly.</span>
+                <span>Classrooms are saved to your account. Live lecture streaming is a separate step.</span>
               </div>
             </aside>
           </div>

@@ -1,9 +1,4 @@
-/* ============================================================================
-   Bhasha-Setu AI — Frontend Backend-Integration Layer (services.js)
-   IMPORTANT: This file contains clean placeholder contracts for the backend
-   teammate. NO function simulates fake login, fake class creation, fake
-   student connections, or fake translations.
-   ============================================================================ */
+/* Bhasha-Setu AI frontend API integration. */
 
 (function (global) {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -20,78 +15,116 @@
     };
   }
 
+  async function apiRequest(path, { method = "GET", body } = {}) {
+    const endpoint = `${method} ${path}`;
+    const config = global.BhashaSetuConfig;
+    let response;
+
+    try {
+      response = await fetch(`${config.backendOrigin}${path}`, {
+        method,
+        credentials: "include",
+        headers: body === undefined ? {} : { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      return {
+        ok: false,
+        endpoint,
+        message: "Could not reach the server. Check that it is running and try again.",
+      };
+    }
+
+    let data;
+    try {
+      data = await response.json();
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return {
+        ok: false,
+        endpoint,
+        message: `The server returned an unreadable response (${response.status}).`,
+      };
+    }
+
+    if (!response.ok) {
+      return {
+        ...data,
+        ok: false,
+        endpoint,
+        message: data.message || data.detail || `Request failed (${response.status}).`,
+      };
+    }
+
+    return data;
+  }
+
   const BhashaSetuServices = {
+    system: {
+      async health() {
+        return apiRequest("/health");
+      },
+    },
+
     /* ------------------------------------------------------------------------
        AUTHENTICATION
-       Teammate TODO: Replace placeholders with fetch() calls to your FastAPI
-       auth router (returning JWT / session cookies).
+       Sign-in, registration, session, and logout use the FastAPI auth router.
+       Password reset remains pending until email delivery is configured.
        ------------------------------------------------------------------------ */
     auth: {
       /**
-       * Login integration point.
-       * Teammate TODO: Send credentials to POST /api/auth/login (with credentials: "include"
-       * for HttpOnly cookies OR handle server-issued session). Return shape:
+       * Sends credentials to POST /api/auth/login using the HttpOnly session cookie.
+       * Return shape:
        *   { ok: true, user: { userId, fullName, email, role: "teacher" | "student", expiresAt } }
        * Never return or persist the password in browser storage.
        */
       async login({ email, password, rememberMe }) {
-        await wait(420);
-        // TODO(backend): POST ${global.BhashaSetuConfig.backendOrigin}/api/auth/login
-        return pendingResponse("POST /api/auth/login", "Login", {
-          email,
-          rememberMe: Boolean(rememberMe),
-          passwordLength: password ? password.length : 0,
+        return apiRequest("/api/auth/login", {
+          method: "POST",
+          body: { email, password, rememberMe: Boolean(rememberMe) },
         });
       },
 
       /**
-       * Registration integration point.
-       * Teammate TODO: Send payload to POST /api/auth/register and return:
+       * Sends registration details to POST /api/auth/register and returns:
        *   { ok: true, user: { userId, fullName, email, role: "teacher" | "student", expiresAt } }
        */
       async register({ fullName, email, password, role }) {
-        await wait(480);
-        // TODO(backend): POST ${global.BhashaSetuConfig.backendOrigin}/api/auth/register
-        return pendingResponse("POST /api/auth/register", "Account registration", {
-          fullName,
-          email,
-          role,
-          passwordLength: password ? password.length : 0,
+        return apiRequest("/api/auth/register", {
+          method: "POST",
+          body: { fullName, email, password, role },
         });
       },
 
       /**
        * Session validation integration point.
-       * Teammate TODO: Call GET /api/auth/me on page load to independently verify
+       * Calls GET /api/auth/me to independently verify
        * identity and role against the backend (frontend checks are UX-only).
        * Expected response: { ok: true, user: { userId, fullName, email, role, expiresAt } }
        */
       async validateSession() {
-        // TODO(backend): GET ${global.BhashaSetuConfig.backendOrigin}/api/auth/me
-        return pendingResponse("GET /api/auth/me", "Session validation");
+        return apiRequest("/api/auth/me");
       },
 
       /**
        * Authoritative user role retrieval integration point.
-       * Teammate TODO: Derive role ONLY from the verified backend session (never trust
-       * client-side flags for teacher-only APIs).
+       * Derives role only from the verified backend session.
        */
       async getUserRole() {
-        // TODO(backend): GET ${global.BhashaSetuConfig.backendOrigin}/api/auth/me
         const res = await this.validateSession();
         if (res && res.ok && res.user && res.user.role) {
           return { ok: true, role: res.user.role };
         }
-        return pendingResponse("GET /api/auth/me", "User role retrieval");
+        return res;
       },
 
       /**
        * Logout integration point.
-       * Teammate TODO: Revoke server session / clear HttpOnly cookie via POST /api/auth/logout.
+       * Clears the HttpOnly session cookie via POST /api/auth/logout.
        */
       async logout() {
-        // TODO(backend): POST ${global.BhashaSetuConfig.backendOrigin}/api/auth/logout
-        return pendingResponse("POST /api/auth/logout", "Logout");
+        return apiRequest("/api/auth/logout", { method: "POST" });
       },
 
       async requestPasswordReset({ email }) {
@@ -103,31 +136,21 @@
 
     /* ------------------------------------------------------------------------
        CLASSROOMS & HISTORY
-       Note: Existing FastAPI backend already defines POST /api/classes and
-       GET /api/classes/{code}. This frontend keeps them as clean integration
-       hooks without mutating or calling live APIs prematurely.
+       Classroom creation and joining use the existing FastAPI endpoints.
+       History and notes hooks remain to be connected.
        ------------------------------------------------------------------------ */
     classes: {
       async createClassroom({ name, subject, sourceLanguage, targetLanguages }) {
-        await wait(480);
-        // TODO(backend): POST ${config.backendOrigin}/api/classes
-        // Expected response: { code: "ABC123", name, subject, sourceLanguage, targetLanguages }
-        return pendingResponse("POST /api/classes", "Classroom creation", {
-          name,
-          subject,
-          sourceLanguage,
-          targetLanguages,
+        return apiRequest("/api/classes", {
+          method: "POST",
+          body: { name, subject, sourceLanguage, targetLanguages },
         });
       },
 
       async joinClassroom({ code, studentName, preferredLanguage }) {
-        await wait(420);
-        // TODO(backend): GET ${config.backendOrigin}/api/classes/${encodeURIComponent(code)}
-        // Then open WebSocket: ${config.wsOrigin}/ws/student
-        return pendingResponse("GET /api/classes/{code}", "Joining classroom", {
-          code,
-          studentName,
-          preferredLanguage,
+        return apiRequest(`/api/classes/${encodeURIComponent(code)}/join`, {
+          method: "POST",
+          body: { studentName, preferredLanguage },
         });
       },
 

@@ -89,7 +89,7 @@
           </div>
         </div>
         <div class="topbar-right">
-          <span class="badge badge-pending"><span class="status-dot"></span> Backend Disconnected</span>
+          <span class="badge badge-pending" id="backendStatus"><span class="status-dot"></span> Checking backend</span>
           <a href="/static/classroom.html" class="btn btn-violet btn-sm">Classroom UI</a>
         </div>
       </header>
@@ -141,7 +141,7 @@
               <div class="panel-head">
                 <div>
                   <h2>Join a Live Classroom</h2>
-                  <p>Code verification uses GET /api/classes/{code} &amp; WS /ws/student</p>
+                  <p>Enter the code your teacher shared to join the classroom.</p>
                 </div>
                 <span class="badge badge-violet">Student Access</span>
               </div>

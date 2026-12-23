@@ -30,6 +30,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (Globe) Globe.initAmbientOcean("dashAmbient");
   UI.initSidebar();
+  const backendStatus = document.getElementById("backendStatus");
+  if (backendStatus) {
+    Services.system.health().then((health) => {
+      const connected = health?.status === "ok";
+      backendStatus.textContent = connected ? "Backend Connected" : "Backend Unavailable";
+      backendStatus.className = `badge ${connected ? "badge-cyan" : "badge-pending"}`;
+    });
+  }
 
   // Populate language dropdowns
   const sourceLang = document.getElementById("teacherSourceLang");
@@ -142,18 +150,28 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       UI.setButtonLoading(createBtn, false);
 
-      // Do NOT invent a fake class code
+      if (!res || !res.ok || !res.code) {
+        const message = res?.message || "The classroom could not be created. Please try again.";
+        UI.renderNotice(createStatus, {
+          type: "error",
+          title: "Classroom creation failed",
+          message,
+        });
+        UI.toast({ type: "error", title: "Could not create classroom", body: message });
+        return;
+      }
+
+      activeClassCode = res.code;
+      if (codeDisplay) {
+        codeDisplay.textContent = activeClassCode;
+        codeDisplay.classList.remove("is-placeholder");
+      }
       UI.renderNotice(createStatus, {
-        type: "pending",
-        title: "Classroom creation endpoint not wired",
-        message: "Classroom settings are validated. No fake class code was generated. Connect",
-        code: res.endpoint,
+        type: "info",
+        title: "Classroom created",
+        message: `Share code ${activeClassCode} with your students.`,
       });
-      UI.toast({
-        type: "pending",
-        title: "Backend connection required",
-        body: `Connect ${res.endpoint} in services.js to generate a real class code.`,
-      });
+      UI.toast({ type: "info", title: "Classroom ready", body: `Class code: ${activeClassCode}` });
     });
   }
 
@@ -237,6 +255,11 @@ document.addEventListener("DOMContentLoaded", () => {
     resetCreateBtn.addEventListener("click", () => {
       createForm.reset();
       if (createStatus) createStatus.textContent = "";
+      activeClassCode = null;
+      if (codeDisplay) {
+        codeDisplay.textContent = "------";
+        codeDisplay.classList.add("is-placeholder");
+      }
       UI.setFieldError(classNameInput.closest(".field"), "");
       const targetErr = document.getElementById("targetLangError");
       if (targetErr) targetErr.textContent = "";

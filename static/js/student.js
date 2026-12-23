@@ -36,6 +36,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (Globe) Globe.initAmbientOcean("dashAmbient");
   UI.initSidebar();
+  const backendStatus = document.getElementById("backendStatus");
+  if (backendStatus) {
+    Services.system.health().then((health) => {
+      const connected = health?.status === "ok";
+      backendStatus.textContent = connected ? "Backend Connected" : "Backend Unavailable";
+      backendStatus.className = `badge ${connected ? "badge-cyan" : "badge-pending"}`;
+    });
+  }
 
   const prefLang = document.getElementById("studentPrefLang");
   const defaultLang = document.getElementById("studentDefaultLang");
@@ -126,17 +134,23 @@ document.addEventListener("DOMContentLoaded", () => {
       const res = await Services.classes.joinClassroom({ code, studentName, preferredLanguage });
       UI.setButtonLoading(joinBtn, false);
 
+      if (!res || !res.ok) {
+        const message = res?.message || "Could not join this classroom. Check the code and try again.";
+        UI.renderNotice(joinStatus, {
+          type: "error",
+          title: "Could not join classroom",
+          message,
+        });
+        UI.toast({ type: "error", title: "Classroom join failed", body: message });
+        return;
+      }
+
       UI.renderNotice(joinStatus, {
-        type: "pending",
-        title: "Backend verification not connected",
-        message: "Join form validated cleanly, and no fake student connection was opened. Connect",
-        code: res.endpoint,
+        type: "info",
+        title: "Classroom joined",
+        message: `${res.classroom?.name || "Classroom"} is saved to your account. You can connect when the teacher starts a live lecture.`,
       });
-      UI.toast({
-        type: "pending",
-        title: "Awaiting backend integration",
-        body: `Class code ${code} is ready to verify via ${res.endpoint}.`,
-      });
+      UI.toast({ type: "info", title: "Classroom joined", body: res.classroom?.name || code });
     });
   }
 

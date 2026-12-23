@@ -97,17 +97,16 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      // Honest backend-pending state — never fake a successful login
+      const message = res?.message || "Please check your details and try again.";
       UI.renderNotice(statusBox, {
-        type: "pending",
-        title: "Backend authentication required",
-        message: "No session was created because authentication is not connected yet. Connect",
-        code: res.endpoint,
+        type: "error",
+        title: "Could not sign in",
+        message,
       });
       UI.toast({
-        type: "pending",
-        title: "Integration required",
-        body: `Connect ${res.endpoint} in /static/js/services.js to enable real login & role redirect.`,
+        type: "error",
+        title: "Sign-in failed",
+        body: message,
       });
     });
   }
@@ -281,7 +280,6 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
           const saved = Auth.saveSession({
             ...res.user,
-            role: res.user.role || selectedRole,
             rememberMe: false,
           });
           Auth.redirectToRoleHome(saved.role);
@@ -296,16 +294,16 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
+      const message = res?.message || "Please check your details and try again.";
       UI.renderNotice(statusBox, {
-        type: "pending",
-        title: "Backend registration required",
-        message: "All fields validated cleanly, and no fake account was created. Connect",
-        code: res.endpoint,
+        type: "error",
+        title: "Could not create account",
+        message,
       });
       UI.toast({
-        type: "pending",
-        title: "Integration required",
-        body: `Connect ${res.endpoint} to save role "${selectedRole}" and redirect automatically.`,
+        type: "error",
+        title: "Registration failed",
+        body: message,
       });
     });
   }
