@@ -1,156 +1,114 @@
-# BhashaSetu
+# BhashaSetu AI: Personal Run and Use Guide
 
-BhashaSetu is a browser-local classroom workspace. Teachers can create and
-manage classrooms; students can join with a code, request permission to speak,
-and access saved transcripts in English, Hindi, or Telugu.
+This guide explains how to run the project on your Windows computer and use the account and classroom features that are connected today.
 
-This frontend is not production-ready authentication or a multi-device
-classroom service. Accounts and classroom data remain in one browser profile.
-There is no backend, shared server persistence, real-time service, or
-translation provider connected.
+## What works now
 
-## Run locally
+- Create teacher and student accounts from the website.
+- Sign in and sign out.
+- A teacher can create a classroom and get a real join code.
+- A student can join that classroom with the code.
+- Accounts, classrooms, and memberships are saved in a local SQLite database.
+- The teacher and student dashboards show whether the backend is reachable.
 
-No package installation, API key, environment file, build step, or backend
-process is required. From the repository root, run:
+## What is not ready yet
+
+- The dashboard does not yet connect to the live classroom WebSocket flow. Joining a class saves the student as a member; it does not start live audio or video.
+- Live captions, translation, translated audio, and video have not been verified through the account dashboards.
+- Lecture history, notes, settings, and password-reset email are not fully connected.
+- This is a local development project, not a production deployment.
+
+`SARVAM_API_KEY` showing as `true` on the health page only means the key is present in the app environment. It does not prove that the key is valid or that live translation is working.
+
+## Run the app on Windows
+
+### First-time setup
+
+Open PowerShell and go to the project folder:
 
 ```powershell
-python -m http.server 5173
+cd "D:\Bhasha\NewBhashaSetu\BhashaSetu"
 ```
 
-Open <http://localhost:5173/static/index.html>. If starting the server from
-outside the repository root, point it at the project explicitly:
+Create a Python environment once, then install the project packages:
 
 ```powershell
-python -m http.server 5173 --directory "D:\Bhasha\BhashaSetu"
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The existing Python backend is not required for these frontend workflows and
-has not been modified.
+Create `.env` only if you do not already have one, so you do not overwrite your saved key:
 
-## Current workflows
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+```
 
-- Create a local teacher or student account, sign in, and sign out. Each tab
-  retains its own signed-in identity across refreshes.
-- Teachers create, edit, start, end, and delete classrooms; classroom codes
-  are generated uniquely within the current browser data.
-- Students join using a classroom code and submit speaking requests. Teachers
-  can approve or reject requests.
-- Classroom participants, session history, and saved transcripts are based
-  only on data actually stored in this browser. New accounts start with useful
-  empty states rather than seeded records.
-- Create, edit, save, delete, and export original transcript text. Hindi and
-  Telugu are transcript languages; translated output is unavailable until a
-  translation provider is connected.
-- Optional browser speech recognition uses `SpeechRecognition` or
-  `webkitSpeechRecognition` where available. It requires browser support and
-  microphone permission; a browser vendor may process speech. Typing remains
-  available when speech recognition is unsupported or denied.
+In Notepad, replace `your_sarvam_subscription_key` with your own Sarvam API key, save, and close the file. Do not send the key to anyone or put it in a browser file.
 
-## Architecture
+### Start the server
+
+Run this from the project folder:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Keep the PowerShell window open while you use the site. To stop the server, press **Ctrl+C** in that window.
+
+### Open these pages
+
+- Main page: <http://127.0.0.1:8000/>
+- Register: <http://127.0.0.1:8000/static/register.html>
+- Sign in: <http://127.0.0.1:8000/static/login.html>
+- Backend health: <http://127.0.0.1:8000/health>
+- Backend API page: <http://127.0.0.1:8000/docs>
+
+The health response should include `"status":"ok"`. `"sarvam_configured":"true"` means the key was loaded; `"false"` means the app did not find a key.
+
+## Use the working account and classroom features
+
+### Teacher
+
+1. Open the register page and create an account with the **Teacher** role.
+2. The site sends you to the teacher dashboard after registration.
+3. Open **Create Classroom**.
+4. Enter a classroom name, optionally enter a subject, and select at least one student language.
+5. Click **Generate Class Code**.
+6. Share the displayed code with your student. You can use **Copy Code**.
+
+### Student
+
+1. Use a separate browser profile or a private/incognito window so the teacher and student do not share the same sign-in session.
+2. Open the register page and create an account with the **Student** role.
+3. On the student dashboard, enter the teacher's classroom code, your display name, and preferred language.
+4. Click **Join Classroom**.
+5. A success message means your membership was saved. It does not mean a live lecture has started.
+
+### Sign in again later
+
+Open the sign-in page and use the email and password for the account you created. Use **Logout** when you want to switch between teacher and student accounts in the same browser.
+
+## Where your data is saved
+
+The default database is:
 
 ```text
-static/
-├── index.html
-├── css/style.css
-└── js/
-    ├── app.js                         # hash routing, UI events, view updates
-    ├── components/                    # shared UI renderers
-    ├── data/languageCatalog.js        # supported transcript languages
-    ├── domain/                        # application models and validation
-    ├── layouts/
-    ├── pages/
-    ├── repositories/
-    │   └── localStorageRepository.js  # browser persistence adapter
-    └── services/
-        ├── appService.js              # account/classroom use cases
-        ├── apiClient.js               # future HTTP client; not configured or called
-        └── apiContracts.js            # proposed endpoint contract catalog
-tests/
-└── appService.test.mjs
+data\bhashasetu.sqlite
 ```
 
-Pages call the application service; persistence is isolated in a repository
-adapter. `createAppService` accepts a repository interface, so a future HTTP
-service can replace local persistence without changing page renderers. The
-central HTTP client and endpoint catalog describe an integration boundary
-only; the application does not call any endpoint that does not exist.
+The server creates it automatically when it starts. It keeps account, classroom, and membership data between restarts. Do not delete or share this file if you want to keep your data private.
 
-## Local persistence and security limitations
+The `.env` file contains your private API key. Never commit or share `.env`, your database, or real account passwords.
 
-Accounts, salted PBKDF2 password hashes, per-tab sign-in state, classrooms,
-participants, speaking requests, transcripts, and language preferences are
-stored in `localStorage` (with the per-tab identifier in `sessionStorage`).
-Same-origin tabs receive classroom updates using the browser `storage` event.
-This does not synchronize data between devices or browser profiles. Use the
-browser's site-data controls to remove local records.
+## If something does not work
 
-Password hashing and browser-side role checks are convenience features only.
-Users can inspect or change browser storage; it must not be treated as secure
-authentication, authorization, or durable storage. Do not use a password
-shared with another service. Production requires server-side authentication,
-authorization, storage, and real-time communication.
+- **The page will not open:** make sure the server is still running in PowerShell and use port `8000`.
+- **`sarvam_configured` is false:** check that your key is saved in `.env`, then stop and restart the server.
+- **The dashboard says Backend Unavailable:** check the PowerShell window for errors and open `/health`.
+- **Sign-in fails:** check the email and password used when you registered. The app will show an error for an incorrect password.
+- **A student cannot join:** check the class code and make sure the student selected a supported language.
 
-## Proposed backend API contract
+## Personal Word guide
 
-These are proposed shapes for a future integration, not implemented endpoints.
-An authenticated API should derive access rights from the server-side user
-identity rather than trust client-provided roles or IDs. JSON error responses
-should use `{ "code": "ERROR_CODE", "message": "Readable explanation" }`.
-
-| Area | Method and path | Request | Response |
-| --- | --- | --- | --- |
-| Register | `POST /auth/register` | `{ name, email, password, role }` | `{ user, accessToken, refreshToken }` |
-| Login | `POST /auth/login` | `{ email, password }` | `{ user, accessToken, refreshToken }` |
-| Logout | `POST /auth/logout` | `{ refreshToken }` | `{ success: true }` |
-| Current user | `GET /auth/me` | Bearer access token | `{ user }` |
-| List classrooms | `GET /classrooms` | Optional status/owner/participant filters | `{ items: Classroom[], nextCursor }` |
-| Create classroom | `POST /classrooms` | `{ title, subject, language }` | `{ classroom }` |
-| Read classroom | `GET /classrooms/:classroomId` | Classroom ID | `{ classroom }` |
-| Edit classroom | `PATCH /classrooms/:classroomId` | `{ title?, subject?, language? }` | `{ classroom }` |
-| Start/end classroom | `POST /classrooms/:classroomId/start` or `/end` | `{}` | `{ classroom }` |
-| Delete classroom | `DELETE /classrooms/:classroomId` | Classroom ID | `204 No Content` |
-| Join classroom | `POST /classrooms/join` | `{ code, preferredLanguage }` | `{ classroom, participant }` |
-| List participants | `GET /classrooms/:classroomId/participants` | Classroom ID | `{ items: Participant[] }` |
-| Speaking request | `POST /classrooms/:classroomId/speaking-requests` | `{}` | `{ request }` |
-| List speaking requests | `GET /classrooms/:classroomId/speaking-requests` | Classroom ID | `{ items: SpeakingRequest[] }` |
-| Approve/reject request | `PATCH /classrooms/:classroomId/speaking-requests/:requestId` | `{ status: "approved" \| "declined" }` | `{ request }` |
-| List transcripts | `GET /classrooms/:classroomId/transcripts` | Classroom ID | `{ items: Transcript[] }` |
-| Create transcript | `POST /classrooms/:classroomId/transcripts` | `{ text, language }` | `{ transcript }` |
-| Edit transcript | `PATCH /classrooms/:classroomId/transcripts/:transcriptId` | `{ text, language }` | `{ transcript }` |
-| Delete transcript | `DELETE /classrooms/:classroomId/transcripts/:transcriptId` | Transcript ID | `204 No Content` |
-| Translate text | `POST /translations` | `{ text, sourceLanguage, targetLanguage }` | `{ text, sourceLanguage, targetLanguage, provider }` |
-
-`static/js/domain/models.js` documents the current user, classroom, participant,
-speaking-request, and transcript model fields. The endpoint catalog in
-`static/js/services/apiContracts.js` is the machine-readable counterpart to
-this table.
-
-## Checks
-
-Run the focused service and persistence tests with Node.js:
-
-```powershell
-node --experimental-default-type=module --test tests/appService.test.mjs
-```
-
-The repository does not currently define a frontend build or lint command:
-the app uses native browser ES modules, HTML, and CSS and has no npm
-manifest. JavaScript syntax can be checked with:
-
-```powershell
-Get-ChildItem .\static\js -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
-```
-
-## Future integration steps
-
-1. Implement the documented server API with server-side validation,
-   authentication, authorization, and persistent storage.
-2. Add an HTTP-backed repository adapter that implements the application
-   service's repository operations and configure its base URL outside source
-   control.
-3. Add a real-time transport for classroom changes and speaking requests.
-4. Connect an approved translation provider and expose honest loading,
-   provider-error, and unavailable states.
-5. Add integration tests against the implemented server before describing
-   authentication, synchronization, or translation as production features.
+See [BhashaSetu_Quick_Guide.docx](./BhashaSetu_Quick_Guide.docx) for the same run and use instructions in a Word document.

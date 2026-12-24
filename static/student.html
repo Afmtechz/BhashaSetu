@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en" class="auth-guard-pending">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Student Dashboard — Bhasha-Setu AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body class="theme-student">
+  <div class="auth-ambient" id="dashAmbient" aria-hidden="true" style="position:fixed;inset:0;z-index:0;pointer-events:none;"></div>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="appSidebar" aria-label="Student navigation">
+      <div class="sidebar-brand">
+        <a href="/static/index.html" class="brand">
+          <span class="brand-mark">
+            <span class="brand-mark-inner">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M3.5 16.5C6.8 9.2 9.8 6.5 12 6.5s5.2 2.7 8.5 10" stroke="#00E5FF" stroke-width="2" stroke-linecap="round"/>
+                <path d="M3 16.5h18" stroke="#9B5CFF" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </span>
+          </span>
+          <span>Bhasha-Setu AI</span>
+        </a>
+        <span class="sidebar-role role-student">Student Portal</span>
+      </div>
+
+      <nav class="sidebar-nav">
+        <span class="sidebar-section-label">Learning</span>
+        <button type="button" class="sidebar-link is-active" data-view="join" data-title="Join Classroom">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          Join Classroom
+        </button>
+        <button type="button" class="sidebar-link" data-view="lectures" data-title="Recent Lectures">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Recent Lectures
+        </button>
+        <button type="button" class="sidebar-link" data-view="translations" data-title="Translation History">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+          Translation History
+        </button>
+        <button type="button" class="sidebar-link" data-view="notes" data-title="Personal Notes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>
+          Personal Notes
+        </button>
+        <button type="button" class="sidebar-link" data-view="settings" data-title="Translation Preferences">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Preferences
+        </button>
+
+        <span class="sidebar-section-label">Session</span>
+        <a href="/static/classroom.html" class="sidebar-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l5-3v10l-5-3z"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>
+          Classroom Viewer
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="session-user-card">
+          <span class="session-user-avatar is-violet" id="studentAvatar">S</span>
+          <div class="session-user-meta">
+            <div class="session-user-name" data-session-name>Student</div>
+            <div class="session-user-email" data-session-email>Not signed in</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm btn-block" data-logout>Logout</button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="app-main">
+      <header class="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="sidebar-toggle" data-sidebar-toggle aria-label="Toggle sidebar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="19" height="19" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <div class="topbar-crumb">
+            <span class="crumb-role">Student</span>
+            <span class="crumb-sep">/</span>
+            <span class="topbar-title" id="topbarTitle">Join Classroom</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="badge badge-pending" id="backendStatus"><span class="status-dot"></span> Checking backend</span>
+          <a href="/static/classroom.html" class="btn btn-violet btn-sm">Classroom UI</a>
+        </div>
+      </header>
+
+      <main class="app-content">
+        <div id="studentRoleNotice" style="margin-bottom:16px;"></div>
+        <!-- ========== VIEW: JOIN CLASSROOM ========== -->
+        <section class="dash-view is-active" id="view-join">
+          <div class="glass welcome-banner">
+            <div>
+              <span class="eyebrow" style="margin-bottom:12px;"><span class="dot"></span> Student Portal</span>
+              <h1>Learn in the language you think in.</h1>
+              <p>Enter the class code shared by your teacher and choose your preferred subtitle &amp; voice language to follow along in real time.</p>
+            </div>
+            <div class="welcome-actions">
+              <button type="button" class="btn btn-glass" data-jump-view="translations">Translation History</button>
+            </div>
+          </div>
+
+          <div class="stats-grid stats-grid-3">
+            <article class="glass stat-card">
+              <div class="stat-top">
+                <span class="stat-label">Lectures Attended</span>
+                <span class="stat-icon is-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+              </div>
+              <div class="stat-value">—</div>
+              <div class="stat-meta">Awaiting GET /api/student/lectures</div>
+            </article>
+            <article class="glass stat-card">
+              <div class="stat-top">
+                <span class="stat-label">Saved Translations</span>
+                <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></span>
+              </div>
+              <div class="stat-value">—</div>
+              <div class="stat-meta">Awaiting GET /api/student/translations</div>
+            </article>
+            <article class="glass stat-card">
+              <div class="stat-top">
+                <span class="stat-label">Languages Supported</span>
+                <span class="stat-icon is-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+              </div>
+              <div class="stat-value">10</div>
+              <div class="stat-meta">Select preferred output below</div>
+            </article>
+          </div>
+
+          <div class="dash-grid">
+            <article class="glass panel-card">
+              <div class="panel-head">
+                <div>
+                  <h2>Join a Live Classroom</h2>
+                  <p>Enter the code your teacher shared to join the classroom.</p>
+                </div>
+                <span class="badge badge-violet">Student Access</span>
+              </div>
+
+              <form id="joinClassForm" class="form-stack" novalidate>
+                <div class="field">
+                  <label class="field-label" for="joinClassCode">Classroom code</label>
+                  <input class="input class-code-input" id="joinClassCode" type="text" placeholder="E.G. AB12CD" maxlength="12" autocomplete="off" required>
+                  <span class="field-hint">Ask your teacher for the active classroom code.</span>
+                  <span class="field-error" role="alert"></span>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label class="field-label" for="joinStudentName">Your display name</label>
+                    <input class="input" id="joinStudentName" type="text" placeholder="e.g. Ravi Kumar" maxlength="60" required>
+                    <span class="field-error" role="alert"></span>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="studentPrefLang">Preferred language</label>
+                    <select class="select" id="studentPrefLang"></select>
+                  </div>
+                </div>
+
+                <div id="joinClassStatus"></div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:12px;">
+                  <button type="submit" class="btn btn-primary btn-lg" id="joinClassBtn">
+                    Join Classroom
+                  </button>
+                  <button type="button" class="btn btn-glass btn-lg" id="previewClassroomBtn">
+                    Preview Classroom UI →
+                  </button>
+                </div>
+              </form>
+            </article>
+
+            <aside class="glass panel-card" style="display:flex; flex-direction:column; gap:16px;">
+              <div class="lang-spotlight" aria-live="polite">
+                <div class="code-label">Selected Output Language</div>
+                <div class="lang-glyph-orb lang-te" id="studentLangGlyph">తె</div>
+                <div class="lang-spotlight-name" id="studentLangName">Telugu</div>
+                <div class="lang-spotlight-native" id="studentLangNative">తెలుగు</div>
+                <span class="lang-spotlight-code" id="studentLangBcp">te-IN · Voice &amp; Captions</span>
+              </div>
+              <div class="spec-list">
+                <div class="spec-item"><span>Bilingual / Translated captions</span><span class="badge badge-cyan">Ready</span></div>
+                <div class="spec-item"><span>Font scaling (A− / A+)</span><span class="badge badge-cyan">Ready</span></div>
+                <div class="spec-item"><span>Audio mute &amp; volume</span><span class="badge badge-cyan">Ready</span></div>
+                <div class="spec-item"><span>Ask teacher to speak</span><span class="badge badge-pending">WS Hook</span></div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ========== VIEW: RECENT LECTURES ========== -->
+        <section class="dash-view" id="view-lectures">
+          <article class="glass panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Recent Lectures</h2>
+                <p>Revisit previous classes, summaries, and notes</p>
+              </div>
+              <span class="badge badge-pending">GET /api/student/lectures</span>
+            </div>
+            <div class="empty-state">
+              <span class="empty-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              </span>
+              <div class="empty-title">No recent lectures yet</div>
+              <p class="empty-desc">Your attended lectures and saved notes will appear here once the backend history API is connected.</p>
+            </div>
+          </article>
+        </section>
+
+        <!-- ========== VIEW: TRANSLATION HISTORY ========== -->
+        <section class="dash-view" id="view-translations">
+          <article class="glass panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Translation History</h2>
+                <p>Browse and search translated sentences across sessions</p>
+              </div>
+              <span class="badge badge-pending">GET /api/student/translations</span>
+            </div>
+            <div class="toolbar">
+              <div class="input-wrap">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input class="input" id="translationSearch" type="search" placeholder="Search transcripts or keywords...">
+              </div>
+              <select class="select" id="translationLangFilter" aria-label="Filter translation language">
+                <option value="all">All languages</option>
+              </select>
+              <button type="button" class="btn btn-glass" id="clearTranslationFilterBtn">Clear</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Session</th>
+                    <th>Original Text</th>
+                    <th>Translated Text</th>
+                    <th>Language</th>
+                    <th>Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td colspan="5">
+                      <div class="empty-state">
+                        <span class="empty-icon">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+                        </span>
+                        <div class="empty-title">No translations stored yet</div>
+                        <p class="empty-desc" id="translationFilterMsg">Connect GET /api/student/translations in /static/js/services.js to load saved translations.</p>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ========== VIEW: PERSONAL NOTES ========== -->
+        <section class="dash-view" id="view-notes">
+          <div class="dash-grid">
+            <article class="glass panel-card">
+              <div class="panel-head">
+                <div>
+                  <h2>Add Personal Note</h2>
+                  <p>Save your own study takeaways linked to your preferred language</p>
+                </div>
+                <span class="badge badge-pending">POST /api/student/notes</span>
+              </div>
+              <form id="personalNoteForm" class="form-stack" novalidate>
+                <div class="field">
+                  <label class="field-label" for="personalNoteTitle">Note title</label>
+                  <input class="input" id="personalNoteTitle" type="text" placeholder="e.g. Key takeaway from Photosynthesis" maxlength="100" required>
+                  <span class="field-error" role="alert"></span>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="personalNoteBody">Your note</label>
+                  <textarea class="textarea" id="personalNoteBody" placeholder="Write questions, definitions, or revision notes..." required></textarea>
+                  <span class="field-error" role="alert"></span>
+                </div>
+                <div id="personalNoteStatus"></div>
+                <button type="submit" class="btn btn-violet" id="saveNoteBtn" style="align-self:flex-start;">Save Note</button>
+              </form>
+            </article>
+
+            <aside class="glass panel-card">
+              <div class="panel-head">
+                <div>
+                  <h2>Available Lecture Info</h2>
+                  <p>Open sessions shared with you</p>
+                </div>
+              </div>
+              <div class="empty-state" style="padding:26px 12px;">
+                <div class="empty-title">No live lectures listed</div>
+                <p class="empty-desc">Connect <code>GET /api/student/lectures/available</code> to show active class details before joining.</p>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ========== VIEW: SETTINGS ========== -->
+        <section class="dash-view" id="view-settings">
+          <article class="glass panel-card" style="max-width:680px;">
+            <div class="panel-head">
+              <div>
+                <h2>Language &amp; Accessibility Preferences</h2>
+                <p>Customize how lectures are presented when you join</p>
+              </div>
+              <span class="badge badge-pending">API Pending</span>
+            </div>
+            <form id="studentSettingsForm" class="form-stack">
+              <div class="field">
+                <label class="field-label" for="studentDefaultLang">Default subtitle &amp; voice language</label>
+                <select class="select" id="studentDefaultLang"></select>
+              </div>
+              <label class="checkbox">
+                <input type="checkbox" checked>
+                <span>Show original transcript alongside translated subtitles</span>
+              </label>
+              <label class="checkbox">
+                <input type="checkbox" checked>
+                <span>Auto-scroll captions to the newest sentence</span>
+              </label>
+              <button type="submit" class="btn btn-primary" style="align-self:flex-start;">Save Preferences</button>
+            </form>
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script src="/static/js/config.js" defer></script>
+  <script src="/static/js/services.js" defer></script>
+  <script src="/static/js/auth-guard.js" defer></script>
+  <script src="/static/js/ui.js" defer></script>
+  <script src="/static/js/globe.js" defer></script>
+  <script src="/static/js/student.js" defer></script>
+</body>
+</html>

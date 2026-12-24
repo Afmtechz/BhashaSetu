@@ -1,8 +1,87 @@
-﻿import os
+﻿import logging
+import os
+from pathlib import Path
+
 from dotenv import load_dotenv
+
 load_dotenv()
-SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "")
-SARVAM_TTS_SPEAKER = os.getenv("SARVAM_TTS_SPEAKER", "shubh")
-SARVAM_WS_URL = "wss://api.sarvam.ai/speech-to-text-realtime/ws"
-SARVAM_API_URL = "https://api.sarvam.ai"
-LANGUAGE_CODES = {"en": "en-IN", "hi": "hi-IN", "te": "te-IN"}
+
+log = logging.getLogger("bhashasetu")
+
+ROOT = Path(__file__).resolve().parents[2]
+APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(ROOT / 'data' / 'bhashasetu.sqlite').as_posix()}")
+JWT_SECRET = os.getenv("JWT_SECRET", "")
+COOKIE_NAME = "bhashasetu_session"
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").strip().lower() in {"1", "true", "yes"}
+FRONTEND_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "FRONTEND_ORIGINS",
+        "http://127.0.0.1:8000,http://localhost:8000",
+    ).split(",")
+    if origin.strip()
+]
+
+SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "").strip()
+SARVAM_TTS_SPEAKER = os.getenv("SARVAM_TTS_SPEAKER", "shubh").strip() or "shubh"
+SARVAM_WS_URL = os.getenv("SARVAM_WS_URL", "wss://api.sarvam.ai/speech-to-text-realtime/ws")
+SARVAM_API_URL = os.getenv("SARVAM_API_URL", "https://api.sarvam.ai").rstrip("/")
+
+LANGUAGE_CODES = {
+    "en": "en-IN",
+    "hi": "hi-IN",
+    "te": "te-IN",
+    "ta": "ta-IN",
+    "bn": "bn-IN",
+    "kn": "kn-IN",
+    "ml": "ml-IN",
+    "mr": "mr-IN",
+    "gu": "gu-IN",
+    "pa": "pa-IN",
+}
+LANGUAGE_NAMES = {
+    "en": "English",
+    "hi": "Hindi",
+    "te": "Telugu",
+    "ta": "Tamil",
+    "bn": "Bengali",
+    "kn": "Kannada",
+    "ml": "Malayalam",
+    "mr": "Marathi",
+    "gu": "Gujarati",
+    "pa": "Punjabi",
+}
+
+
+def bcp47(code: str) -> str:
+    value = (code or "").strip()
+    if value in LANGUAGE_CODES:
+        return LANGUAGE_CODES[value]
+    if value in LANGUAGE_CODES.values() or value == "auto":
+        return value
+    return "en-IN"
+
+
+def short_code(language: str) -> str:
+    value = (language or "").strip()
+    for code, full in LANGUAGE_CODES.items():
+        if value == code or value == full:
+            return code
+    return "en"
+
+
+def validate_settings() -> None:
+    if APP_ENV == "production":
+        if not JWT_SECRET or len(JWT_SECRET) < 32:
+            raise RuntimeError("JWT_SECRET must be set to a random string of at least 32 characters in production.")
+        if DATABASE_URL.startswith("sqlite") and "memory" in DATABASE_URL:
+            raise RuntimeError("Production cannot use an in-memory database.")
+    elif not JWT_SECRET:
+        log.warning("JWT_SECRET is empty. Using a development-only secret. Set JWT_SECRET before any shared deployment.")
+
+
+def jwt_secret() -> str:
+    if JWT_SECRET:
+        return JWT_SECRET
+    return "bhashasetu-dev-secret-change-before-deploy"

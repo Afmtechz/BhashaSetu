@@ -1,36 +1,159 @@
-﻿import asyncio, json
-from typing import Any
+﻿import asyncio
+import json
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from ..hub import hub
-from ..services.pipeline import process_student_speech
-from ..services.sarvam import open_sarvam_stream_for
-router=APIRouter()
+from sqlalchemy import select
+
+from ..config import COOKIE_NAME, LANGUAGE_CODES
+from ..db import SessionLocal
+from ..models import Classroom, Membership, User
+from ..security import decode_jwt, iso
+from ..services.hub import StudentLink, hub
+from ..services.pipeline import replay_recent, sarvam_receiver
+from ..services.sarvam import open_sarvam_stream, send_audio
+
+router = APIRouter()
+
+
+def _user_from_socket(socket: WebSocket) -> User | None:
+    payload = decode_jwt(socket.cookies.get(COOKIE_NAME, ""))
+    if not payload:
+        return None
+    db = SessionLocal()
+    try:
+        user = db.get(User, int(payload["sub"]))
+        if not user or user.status != "active":
+            return None
+        db.expunge(user)
+        return user
+    finally:
+        db.close()
+
+
+def _classroom(code: str) -> Classroom | None:
+    db = SessionLocal()
+    try:
+        room = db.scalar(select(Classroom).where(Classroom.join_code == code, Classroom.status == "active"))
+        if room:
+            db.expunge(room)
+        return room
+    finally:
+        db.close()
+
+
+def _teacher(teacher_id: int) -> User | None:
+    db = SessionLocal()
+    try:
+        user = db.get(User, teacher_id)
+        if user:
+            db.expunge(user)
+        return user
+    finally:
+        db.close()
+
+
+def _ensure_membership(classroom_id: int, user: User, name: str, language: str) -> None:
+    db = SessionLocal()
+    try:
+        row = db.scalar(select(Membership).where(Membership.classroom_id == classroom_id, Membership.student_id == user.id))
+        if row:
+            row.display_name = name
+            row.preferred_language = language
+            row.status = "active"
+        else:
+            db.add(Membership(
+                classroom_id=classroom_id,
+                student_id=user.id,
+                display_name=name,
+                preferred_language=language,
+                status="active",
+                joined_at=iso(),
+            ))
+        db.commit()
+    finally:
+        db.close()
+
+
 @router.websocket("/ws/student")
 async def student_socket(socket: WebSocket) -> None:
-    await socket.accept(); language="te"; name="Student"; sarvam_socket:Any=None; receiver:asyncio.Task[None]|None=None
+    await socket.accept()
+    user = _user_from_socket(socket)
+    if not user or user.role != "student":
+        await socket.send_json({"type": "error", "message": "Student sign-in is required."})
+        await socket.close(code=1008)
+        return
+    room = None
+    link = None
+    sarvam = None
+    receiver = None
     try:
-        first=await socket.receive_json(); code=str(first.get("code","")).strip().upper()
-        if first.get("type")!="join" or not await hub.has_class(code): await socket.send_json({"type":"error","message":"That class is not active. Check the class code and try again."}); await socket.close(code=1008); return
-        language=first.get("language","te"); name=str(first.get("name","Student")).strip()[:60] or "Student"
-        if language not in {"hi","te"}: await socket.send_json({"type":"error","message":"Choose Hindi or Telugu."}); await socket.close(code=1008); return
-        await hub.add_student(socket,language,name); await socket.send_json({"type":"ready"}); await hub.send_to_teacher(await hub.connected_message())
+        first = await socket.receive_json()
+        code = str(first.get("code", "")).strip().upper()
+        language = str(first.get("language", user.preferred_language or "te")).split("-")[0]
+        name = str(first.get("name") or user.full_name).strip()[:60] or user.full_name
+        if first.get("type") != "join" or language not in LANGUAGE_CODES or language == "en":
+            await socket.send_json({"type": "error", "message": "Choose Hindi, Telugu, or another supported student language."})
+            await socket.close(code=1008)
+            return
+        classroom = _classroom(code)
+        if not classroom:
+            await socket.send_json({"type": "error", "message": "That class is not active. Check the class code and try again."})
+            await socket.close(code=1008)
+            return
+        teacher = _teacher(classroom.teacher_id)
+        if not teacher:
+            await socket.close(code=1008)
+            return
+        _ensure_membership(classroom.id, user, name, language)
+        room = await hub.ensure_room(classroom, teacher)
+        link = StudentLink(socket=socket, user_id=user.id, name=name, language=language)
+        await hub.add_student(room, link)
+        await socket.send_json({
+            "type": "ready",
+            "userId": user.id,
+            "sessionId": room.session_id,
+            "speech": room.sarvam is not None,
+            "message": room.provider_error,
+        })
+        await hub.send_teacher(room, {"type": "students", "count": len(room.students), "students": room.roster()})
+        await hub.send_teacher(room, {"type": "student_ready", "userId": user.id, "name": name, "language": language})
+        await replay_recent(room, user.id)
         while True:
-            message=await socket.receive_json(); kind=message.get("type")
-            if kind=="student_ready": await hub.send_to_teacher({"type":"student_ready"})
-            elif kind=="signal": await hub.send_to_teacher({"type":"signal","signal":message.get("signal")})
-            elif kind=="speak_request": await hub.send_to_teacher({"type":"speak_request","name":await hub.student_name(socket)})
-            elif kind=="student_audio" and await hub.can_speak(socket):
-                if sarvam_socket is None:
-                    sarvam_socket=await open_sarvam_stream_for(language)
-                    async def receive_student() -> None:
-                        async for raw in sarvam_socket:
-                            event=json.loads(raw)
-                            if event.get("event")=="transcript.final" and (text:=event.get("text","").strip()): await process_student_speech(socket,text,event.get("language",language))
-                    receiver=asyncio.create_task(receive_student())
-                await sarvam_socket.send(json.dumps({"event":"audio_input","audio":message["audio"]}))
-    except WebSocketDisconnect: pass
+            message = await socket.receive_json()
+            kind = message.get("type")
+            if kind == "set_language":
+                new_language = str(message.get("language", "")).split("-")[0]
+                if new_language in LANGUAGE_CODES and new_language != "en":
+                    link.language = new_language
+                    _ensure_membership(classroom.id, user, link.name, new_language)
+                    await hub.send_teacher(room, {"type": "students", "count": len(room.students), "students": room.roster()})
+            elif kind == "signal":
+                signal = dict(message.get("signal") or {})
+                signal["studentId"] = user.id
+                await hub.send_teacher(room, {"type": "signal", "signal": signal})
+            elif kind == "speak_request":
+                if not room.allow_speak:
+                    await socket.send_json({"type": "error", "message": "The teacher is not accepting speaking requests."})
+                    continue
+                await hub.send_teacher(room, {"type": "speak_request", "name": link.name, "userId": user.id, "language": link.language})
+            elif kind == "student_audio":
+                if not link.speaking:
+                    continue
+                if sarvam is None:
+                    try:
+                        sarvam = await open_sarvam_stream(link.language)
+                        receiver = asyncio.create_task(sarvam_receiver(room, sarvam, link.name, user.id, "student"))
+                    except RuntimeError as error:
+                        await socket.send_json({"type": "error", "message": str(error)})
+                        continue
+                await send_audio(sarvam, message.get("audio", ""))
+    except WebSocketDisconnect:
+        pass
     finally:
-        await hub.remove(socket)
-        if receiver: receiver.cancel()
-        if sarvam_socket: await sarvam_socket.close()
-        await hub.send_to_teacher(await hub.connected_message())
+        await hub.remove_socket(socket)
+        if room:
+            await hub.send_teacher(room, {"type": "students", "count": len(room.students), "students": room.roster()})
+        if receiver:
+            receiver.cancel()
+        if sarvam:
+            await sarvam.close()
