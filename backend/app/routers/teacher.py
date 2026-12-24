@@ -82,6 +82,13 @@ async def teacher_socket(socket: WebSocket) -> None:
                     await socket.send_json({"type": "error", "message": room.provider_error or "Speech recognition is unavailable."})
                     continue
                 await send_audio(room.sarvam, message.get("audio", ""))
+            elif kind == "caption":
+                await hub.broadcast_students(room, {
+                    "type": "caption",
+                    "original": str(message.get("original", "")).strip(),
+                    "source_language": str(message.get("source_language", "en-IN")),
+                    "speaker": user.full_name,
+                })
             elif kind == "stop":
                 await hub.end_room(room.code, user.id)
                 room = None

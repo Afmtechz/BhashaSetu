@@ -202,12 +202,22 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       UI.setButtonLoading(noteBtn, false);
 
-      UI.renderNotice(noteStatus, {
-        type: "pending",
-        title: "Personal notes API not connected",
-        message: "Note validated cleanly, not saved remotely yet. Connect",
-        code: res.endpoint,
-      });
+      if (res?.ok) {
+        noteTitle.value = "";
+        noteBody.value = "";
+        UI.renderNotice(noteStatus, {
+          type: "info",
+          title: "Personal note saved",
+          message: "Your study note is stored in your account.",
+        });
+        UI.toast({ type: "info", title: "Note saved", body: "Personal note added successfully." });
+      } else {
+        UI.renderNotice(noteStatus, {
+          type: "error",
+          title: "Could not save note",
+          message: res?.message || "Please try again.",
+        });
+      }
     });
   }
 
@@ -233,16 +243,59 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Settings placeholder
+  const translationTableBody = document.querySelector("#view-translations tbody");
+  Services.classes.fetchTranslationHistory().then((res) => {
+    if (!res?.ok || !translationTableBody) return;
+    const translations = res.translations || [];
+    if (!translations.length) {
+      updateTransHint();
+      return;
+    }
+    translationTableBody.innerHTML = translations.map((item) => `
+      <tr>
+        <td>${item.session}</td>
+        <td>${item.original}</td>
+        <td>${item.translated}</td>
+        <td>${item.language}</td>
+        <td>${item.createdAt || ""}</td>
+      </tr>
+    `).join("");
+  });
+
+  Services.classes.fetchAvailableLectures().then((res) => {
+    const container = document.querySelector("#view-notes .dash-grid aside");
+    if (!res?.ok || !container) return;
+    const lectures = res.lectures || [];
+    container.innerHTML = `<div class="panel-head"><div><h2>Available Lecture Info</h2><p>Open sessions shared with you</p></div></div>` +
+      (lectures.length
+        ? lectures.map((lecture) => `<div class="spec-item" style="margin:8px 12px;"><span>${lecture.name}</span><span class="badge ${lecture.live ? "badge-cyan" : "badge-pending"}">${lecture.live ? "Live" : lecture.code}</span></div>`).join("")
+        : `<div class="empty-state" style="padding:26px 12px;"><div class="empty-title">No active lectures</div><p class="empty-desc">Join a classroom to see live session details.</p></div>`);
+  });
+
+  Services.classes.fetchStudentLectures().then((res) => {
+    const container = document.querySelector("#view-lectures .panel-card");
+    if (!res?.ok || !container) return;
+    const lectures = res.lectures || [];
+    const existing = container.querySelector(".empty-state");
+    if (existing) existing.remove();
+    if (!lectures.length) return;
+    container.insertAdjacentHTML("beforeend", `
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Classroom</th><th>Code</th><th>Status</th><th>Students</th></tr></thead>
+      <tbody>${lectures.map((lecture) => `<tr><td>${lecture.classroom}</td><td>${lecture.code}</td><td>${lecture.status}</td><td>${lecture.students}</td></tr>`).join("")}</tbody></table></div>
+    `);
+  });
+
+  // Settings
   const settingsForm = document.getElementById("studentSettingsForm");
   if (settingsForm) {
-    settingsForm.addEventListener("submit", (e) => {
+    settingsForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      UI.toast({
-        type: "pending",
-        title: "Preferences endpoint pending",
-        body: "Saved language preferences will sync once backend user APIs are connected.",
+      const res = await Services.auth.updatePreferences({
+        preferredLanguage: defaultLang ? defaultLang.value : "te",
       });
+      UI.toast(res?.ok
+        ? { type: "info", title: "Preferences saved", body: "Your default subtitle and voice language is stored." }
+        : { type: "error", title: "Could not save preferences", body: res?.message || "Please try again." });
     });
   }
 });

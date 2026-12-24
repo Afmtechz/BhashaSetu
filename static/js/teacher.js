@@ -299,16 +299,37 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Settings save placeholder
+  const historyTableBody = document.querySelector("#view-history tbody");
+  const renderLectureHistory = (lectures) => {
+    if (!historyTableBody) return;
+    if (!lectures.length) {
+      updateHistoryHint();
+      return;
+    }
+    historyTableBody.innerHTML = lectures.map((lecture) => {
+      const duration = lecture.durationSeconds == null
+        ? "Live"
+        : `${Math.floor(lecture.durationSeconds / 60)}m ${lecture.durationSeconds % 60}s`;
+      return `<tr><td>${lecture.classroom}</td><td>${lecture.code}</td><td>${lecture.language}</td><td>${duration}</td><td>${lecture.students}</td><td>${lecture.status}</td></tr>`;
+    }).join("");
+  };
+  Services.classes.fetchTeacherLectures().then((res) => {
+    if (res?.ok && Array.isArray(res.lectures)) renderLectureHistory(res.lectures);
+  });
+
+  // Settings
   const settingsForm = document.getElementById("teacherSettingsForm");
   if (settingsForm) {
-    settingsForm.addEventListener("submit", (e) => {
+    settingsForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      UI.toast({
-        type: "pending",
-        title: "Settings endpoint pending",
-        body: "Profile preferences will persist once the backend user API is connected.",
+      const summaryEnabled = settingsForm.querySelector('input[type="checkbox"]');
+      const res = await Services.auth.updatePreferences({
+        preferredLanguage: quickLang ? quickLang.value : "en",
+        aiSummaryEnabled: Boolean(summaryEnabled?.checked),
       });
+      UI.toast(res?.ok
+        ? { type: "info", title: "Preferences saved", body: "Your default language and summary setting are stored." }
+        : { type: "error", title: "Could not save preferences", body: res?.message || "Please try again." });
     });
   }
 });

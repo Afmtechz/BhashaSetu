@@ -136,12 +136,22 @@ document.addEventListener("DOMContentLoaded", () => {
       const res = await Services.auth.requestPasswordReset({ email });
       UI.setButtonLoading(forgotBtn, false);
 
-      UI.renderNotice(forgotStatus, {
-        type: "pending",
-        title: "Reset endpoint not connected",
-        message: "No email was sent. Wire password recovery to",
-        code: res.endpoint,
-      });
+      if (res?.ok) {
+        UI.renderNotice(forgotStatus, {
+          type: res.resetToken ? "info" : "pending",
+          title: "Password reset requested",
+          message: res.resetToken
+            ? `Development reset token: ${res.resetToken}`
+            : res.message || "If the account exists, reset instructions were recorded.",
+          code: res.resetToken ? undefined : "Email delivery is not configured",
+        });
+      } else {
+        UI.renderNotice(forgotStatus, {
+          type: "error",
+          title: "Could not request reset",
+          message: res?.message || "Please try again.",
+        });
+      }
     });
   }
 

@@ -128,9 +128,24 @@
       },
 
       async requestPasswordReset({ email }) {
-        await wait(400);
-        // TODO(backend): POST ${global.BhashaSetuConfig.backendOrigin}/api/auth/forgot-password
-        return pendingResponse("POST /api/auth/forgot-password", "Password reset", { email });
+        return apiRequest("/api/auth/forgot-password", {
+          method: "POST",
+          body: { email },
+        });
+      },
+
+      async resetPassword({ token, password }) {
+        return apiRequest("/api/auth/reset-password", {
+          method: "POST",
+          body: { token, password },
+        });
+      },
+
+      async updatePreferences(preferences) {
+        return apiRequest("/api/auth/me", {
+          method: "PATCH",
+          body: preferences,
+        });
       },
     },
 
@@ -155,33 +170,26 @@
       },
 
       async fetchTeacherLectures() {
-        // TODO(backend): GET ${config.backendOrigin}/api/lectures
-        return pendingResponse("GET /api/lectures", "Loading lecture history");
+        return apiRequest("/api/lectures");
       },
 
       async fetchStudentLectures() {
-        // TODO(backend): GET ${config.backendOrigin}/api/student/lectures
-        return pendingResponse("GET /api/student/lectures", "Loading recent lectures");
+        return apiRequest("/api/student/lectures");
       },
 
       async fetchAvailableLectures() {
-        // TODO(backend): GET ${config.backendOrigin}/api/student/lectures/available
-        return pendingResponse("GET /api/student/lectures/available", "Loading available lectures");
+        return apiRequest("/api/student/lectures/available");
       },
 
       async savePersonalNote({ title, body, language }) {
-        await wait(280);
-        // TODO(backend): POST ${config.backendOrigin}/api/student/notes
-        return pendingResponse("POST /api/student/notes", "Saving personal note", {
-          title,
-          bodyLength: body ? body.length : 0,
-          language,
+        return apiRequest("/api/student/notes", {
+          method: "POST",
+          body: { title, body, language },
         });
       },
 
       async fetchTranslationHistory() {
-        // TODO(backend): GET ${config.backendOrigin}/api/student/translations
-        return pendingResponse("GET /api/student/translations", "Loading translation history");
+        return apiRequest("/api/student/translations");
       },
     },
 
@@ -194,9 +202,49 @@
         return role === "teacher" ? `${cfg.wsOrigin}/ws/teacher` : `${cfg.wsOrigin}/ws/student`;
       },
 
+      connectLive({ role, code, language, name, onOpen, onMessage, onClose, onError }) {
+        if (!code) return null;
+        let socket;
+        try {
+          socket = new WebSocket(this.getSocketUrl(role));
+        } catch (error) {
+          if (onError) onError(error);
+          return null;
+        }
+
+        socket.addEventListener("open", () => {
+          if (role === "teacher") {
+            socket.send(JSON.stringify({ type: "teacher_join", code }));
+          } else {
+            socket.send(JSON.stringify({ type: "join", code, language, name }));
+          }
+          if (onOpen) onOpen(socket);
+        });
+        socket.addEventListener("message", (event) => {
+          let message;
+          try {
+            message = JSON.parse(event.data);
+          } catch {
+            return;
+          }
+          if (onMessage) onMessage(message, socket);
+        });
+        socket.addEventListener("close", (event) => {
+          if (onClose) onClose(event);
+        });
+        socket.addEventListener("error", (event) => {
+          if (onError) onError(event);
+        });
+        return socket;
+      },
+
+      sendLive(socket, message) {
+        if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+        socket.send(JSON.stringify(message));
+        return true;
+      },
+
       async requestToSpeak({ classCode, studentName, preferredLanguage }) {
-        await wait(300);
-        // TODO(backend): Send { type: "speak_request", name: studentName } over WS /ws/student
         return pendingResponse("WS /ws/student (speak_request)", "Request to speak", {
           classCode,
           studentName,
@@ -205,9 +253,7 @@
       },
 
       async changePreferredLanguage({ language }) {
-        await wait(180);
-        // TODO(backend): Notify WS /ws/student or reconnect with updated language code
-        return pendingResponse("WS /ws/student", "Updating translation language", { language });
+        return { ok: true, endpoint: "WS /ws/student (set_language)", language };
       },
 
       async fetchLectureNotes({ lectureId, language }) {

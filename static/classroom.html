@@ -41,7 +41,7 @@
       <span class="badge badge-violet" id="roomRoleBadgeTop">Student Session</span>
       <button type="button" class="badge badge-pending" id="connectionStatusBtn" title="View backend integration status">
         <span class="status-dot"></span>
-        Backend Not Connected
+        Connecting Classroom
       </button>
       <button type="button" class="btn btn-danger btn-sm" data-logout>Logout</button>
     </div>
@@ -54,14 +54,15 @@
       <div class="pipeline-strip" aria-label="Live translation pipeline status">
         <span class="pipe-node is-ready" id="pipeAudio"><span class="p-dot"></span> 1. Local Media Standby</span>
         <span class="pipe-arrow">→</span>
-        <span class="pipe-node is-pending"><span class="p-dot"></span> 2. Speech &amp; Translation (Backend Disconnected)</span>
+        <span class="pipe-node is-pending"><span class="p-dot"></span> 2. Speech &amp; Translation</span>
         <span class="pipe-arrow">→</span>
-        <span class="pipe-node"><span class="p-dot"></span> 3. Subtitles &amp; Voice (Awaiting Stream)</span>
+        <span class="pipe-node"><span class="p-dot"></span> 3. Subtitles &amp; Voice</span>
       </div>
 
       <!-- Video Stage -->
       <section class="video-stage" id="videoStage" aria-label="Classroom video stage">
         <video id="localVideo" autoplay muted playsinline></video>
+        <video id="remoteVideo" autoplay playsinline></video>
 
         <div class="video-overlay-top">
           <span class="badge badge-cyan"><span class="status-dot"></span> WebRTC Stage Ready</span>
@@ -237,7 +238,7 @@
       </div>
       <div class="notice notice-pending" style="margin-bottom:16px;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        <span>This classroom is running in <strong>frontend UI mode</strong>. No fake live streams or translations are simulated.</span>
+        <span>The classroom uses the <strong>FastAPI WebSocket</strong> and Sarvam translation pipeline. A configured API key is required for speech recognition and voice synthesis.</span>
       </div>
       <div class="spec-list">
         <div class="spec-item"><span>Teacher WebSocket</span><code>WS /ws/teacher</code></div>

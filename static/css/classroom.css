@@ -216,6 +216,22 @@
 
 .video-stage.has-video video { display: block; }
 .video-stage.has-video .video-placeholder { opacity: 0; pointer-events: none; }
+.video-stage #localVideo {
+  z-index: 1;
+}
+.video-stage #remoteVideo {
+  z-index: 2;
+}
+.video-stage #localVideo.is-pip {
+  inset: auto 16px 16px auto;
+  width: 210px;
+  height: 118px;
+  border: 1px solid rgba(0, 229, 255, 0.42);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  object-fit: cover;
+  z-index: 4;
+}
 
 .video-placeholder {
   text-align: center;
