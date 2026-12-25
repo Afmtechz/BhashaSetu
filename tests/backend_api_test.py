@@ -15,10 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
 import pytest
+from sqlalchemy import create_engine, text
 
 from backend.app.main import app
 from backend.app import db as database
 from backend.app.db import engine
+from backend.app.migrate import apply_migrations
 from backend.app.websocket_protocol import validate_message
 
 
@@ -58,6 +60,29 @@ def test_local_sqlite_creates_directory(tmp_path, monkeypatch):
     try:
         assert sqlite_engine.dialect.name == "sqlite"
         assert db_file.parent.is_dir()
+    finally:
+        sqlite_engine.dispose()
+
+
+def test_migrations_record_timestamps_and_are_idempotent(tmp_path):
+    sqlite_engine = create_engine(f"sqlite:///{tmp_path / 'migrations.sqlite'}")
+    try:
+        apply_migrations(sqlite_engine)
+        with sqlite_engine.connect() as connection:
+            initial_rows = connection.execute(
+                text("SELECT version, applied_at FROM schema_migrations ORDER BY version")
+            ).all()
+
+        assert len(initial_rows) == 2
+        assert all(row.applied_at for row in initial_rows)
+
+        apply_migrations(sqlite_engine)
+        with sqlite_engine.connect() as connection:
+            final_count = connection.execute(
+                text("SELECT COUNT(*) FROM schema_migrations")
+            ).scalar_one()
+
+        assert final_count == len(initial_rows)
     finally:
         sqlite_engine.dispose()
 
