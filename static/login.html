@@ -65,54 +65,93 @@
       </div>
 
       <section class="glass-strong auth-card" data-auth-anim aria-labelledby="loginHeading">
-        <div class="auth-card-head">
-          <h2 id="loginHeading">Sign in to your account</h2>
-          <p>Enter your credentials to continue to your workspace.</p>
+        <div id="loginContent">
+          <div class="auth-card-head">
+            <h2 id="loginHeading">Sign in to your account</h2>
+            <p>Enter your credentials to continue to your workspace.</p>
+          </div>
+
+          <form class="auth-form" id="loginForm" novalidate>
+            <div id="authRedirectNotice"></div>
+            <div class="field">
+              <label class="field-label" for="loginEmail">Email address</label>
+              <div class="input-wrap">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+                <input class="input" id="loginEmail" name="email" type="email" autocomplete="email" placeholder="you@university.edu" required>
+              </div>
+              <span class="field-error" role="alert"></span>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="loginPassword">Password</label>
+              <div class="input-wrap has-action">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <input class="input" id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+                <button type="button" class="input-action" data-toggle-password="loginPassword" aria-label="Show password" aria-pressed="false"></button>
+              </div>
+              <span class="field-error" role="alert"></span>
+            </div>
+
+            <div class="auth-row">
+              <label class="checkbox" for="rememberMe">
+                <input type="checkbox" id="rememberMe" name="rememberMe">
+                <span>Remember me</span>
+              </label>
+              <button type="button" class="auth-link" data-modal-open="forgotModal">Forgot password?</button>
+            </div>
+
+            <div id="loginStatus"></div>
+
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="loginSubmitBtn">
+              Login
+            </button>
+          </form>
+
+          <div class="auth-switch">
+            Don't have an account? <a href="/static/register.html" class="auth-link">Create an account</a>
+          </div>
+
+          <p style="margin-top:12px; text-align:center; font-size:12px; color:var(--text-subtle);">
+            Dashboards are role-protected. You will be redirected to your assigned Teacher or Student workspace after login.
+          </p>
         </div>
 
-        <form class="auth-form" id="loginForm" novalidate>
-          <div id="authRedirectNotice"></div>
-          <div class="field">
-            <label class="field-label" for="loginEmail">Email address</label>
-            <div class="input-wrap">
-              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
-              <input class="input" id="loginEmail" name="email" type="email" autocomplete="email" placeholder="you@university.edu" required>
+        <div id="resetPasswordContent" class="hidden">
+          <div class="auth-card-head">
+            <h2 id="resetPasswordHeading">Choose a new password</h2>
+            <p>Use at least 12 characters, including a letter and a number.</p>
+          </div>
+
+          <form class="auth-form" id="resetPasswordForm" novalidate>
+            <div class="field">
+              <label class="field-label" for="resetPassword">New password</label>
+              <div class="input-wrap has-action">
+                <input class="input" id="resetPassword" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+                <button type="button" class="input-action" data-toggle-password="resetPassword" aria-label="Show password" aria-pressed="false"></button>
+              </div>
+              <span class="field-error" role="alert"></span>
             </div>
-            <span class="field-error" role="alert"></span>
-          </div>
 
-          <div class="field">
-            <label class="field-label" for="loginPassword">Password</label>
-            <div class="input-wrap has-action">
-              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <input class="input" id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
-              <button type="button" class="input-action" data-toggle-password="loginPassword" aria-label="Show password" aria-pressed="false"></button>
+            <div class="field">
+              <label class="field-label" for="confirmResetPassword">Confirm new password</label>
+              <div class="input-wrap has-action">
+                <input class="input" id="confirmResetPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+                <button type="button" class="input-action" data-toggle-password="confirmResetPassword" aria-label="Show password" aria-pressed="false"></button>
+              </div>
+              <span class="field-error" role="alert"></span>
             </div>
-            <span class="field-error" role="alert"></span>
+
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="resetPasswordSubmitBtn">Update password</button>
+          </form>
+
+          <div id="resetPasswordStatus" aria-live="polite"></div>
+
+          <div class="auth-switch">
+            <button type="button" class="auth-link" data-modal-open="forgotModal">Request another link</button>
+            <span aria-hidden="true"> · </span>
+            <a href="/static/login.html" class="auth-link">Return to sign in</a>
           </div>
-
-          <div class="auth-row">
-            <label class="checkbox" for="rememberMe">
-              <input type="checkbox" id="rememberMe" name="rememberMe">
-              <span>Remember me</span>
-            </label>
-            <button type="button" class="auth-link" data-modal-open="forgotModal">Forgot password?</button>
-          </div>
-
-          <div id="loginStatus"></div>
-
-          <button type="submit" class="btn btn-primary btn-lg btn-block" id="loginSubmitBtn">
-            Login
-          </button>
-        </form>
-
-        <div class="auth-switch">
-          Don't have an account? <a href="/static/register.html" class="auth-link">Create an account</a>
         </div>
-
-        <p style="margin-top:12px; text-align:center; font-size:12px; color:var(--text-subtle);">
-          Dashboards are role-protected. You will be redirected to your assigned Teacher or Student workspace after login.
-        </p>
       </section>
     </main>
   </div>
@@ -127,7 +166,7 @@
         </button>
       </div>
       <p style="font-size:14px; color:var(--text-secondary); margin-bottom:20px;">
-        Enter your registered email address. Once the backend recovery endpoint is connected, reset instructions will be sent there.
+      Enter your registered email address. If an account matches, we'll send a password reset link.
       </p>
       <form id="forgotForm" class="auth-form" novalidate>
         <div class="field">

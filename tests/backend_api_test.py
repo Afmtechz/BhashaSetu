@@ -180,6 +180,38 @@ def test_forgot_password_never_returns_reset_token(client: TestClient):
     assert "resetToken" not in body
 
 
+def test_password_reset_updates_password_and_rejects_token_reuse(client: TestClient, monkeypatch):
+    register(client, "password-reset@example.test", "student")
+    delivered_tokens = []
+    monkeypatch.setattr(
+        "backend.app.routers.auth.send_password_reset_email",
+        lambda _recipient, token: delivered_tokens.append(token) or True,
+    )
+
+    forgot_response = client.post(
+        "/api/auth/forgot-password",
+        json={"email": "password-reset@example.test"},
+    )
+    assert forgot_response.status_code == 200
+    assert forgot_response.json()["emailDelivery"] is True
+    assert len(delivered_tokens) == 1
+
+    reset_payload = {"token": delivered_tokens[0], "password": "NewSecurePass456"}
+    reset_response = client.post("/api/auth/reset-password", json=reset_payload)
+    assert reset_response.status_code == 200
+    assert reset_response.json()["ok"] is True
+    assert client.post("/api/auth/reset-password", json=reset_payload).status_code == 400
+
+    assert client.post(
+        "/api/auth/login",
+        json={"email": "password-reset@example.test", "password": "SafePassword123"},
+    ).status_code == 401
+    assert client.post(
+        "/api/auth/login",
+        json={"email": "password-reset@example.test", "password": "NewSecurePass456"},
+    ).status_code == 200
+
+
 def test_invalid_password_is_rejected(client: TestClient):
     response = client.post(
         "/api/auth/register",

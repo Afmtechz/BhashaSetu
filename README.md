@@ -103,7 +103,7 @@ The `.env` file contains your private API key. Never commit or share `.env`, you
 
 ## Production configuration
 
-Production startup fails unless `APP_ENV=production`, a 32+ character `JWT_SECRET`, PostgreSQL `DATABASE_URL`, reachable `REDIS_URL`, `COOKIE_SECURE=true`, configured `FRONTEND_ORIGINS`, a Sarvam key, and SMTP password-reset settings are present. Use a secret manager for these values; do not put them in source control.
+Production startup fails unless `APP_ENV=production`, a 32+ character `JWT_SECRET`, PostgreSQL `DATABASE_URL`, reachable `REDIS_URL`, `COOKIE_SECURE=true`, configured `FRONTEND_ORIGINS`, a Sarvam key, and SMTP password-reset settings are present. Set `PASSWORD_RESET_URL` to the deployed login page (for example, `https://app.example.com/static/login.html`); reset emails append the token as a query parameter. Use a secret manager for these values; do not put them in source control.
 
 The production stack is available in [docker-compose.yml](./docker-compose.yml). Copy the required values into an ignored `.env` file, then run:
 

@@ -9,14 +9,104 @@ document.addEventListener("DOMContentLoaded", () => {
   const Auth = window.BhashaSetuAuth;
   const Globe = window.BhashaSetuGlobe;
   const Anim = window.BhashaSetuAnim;
+  const pageUrl = new URL(window.location.href);
+  const hasResetToken = pageUrl.searchParams.has("token");
+  const resetToken = pageUrl.searchParams.get("token");
 
   // Already logged-in users go straight to their assigned role dashboard
-  if (Auth && Auth.redirectIfAuthenticated()) return;
+  if (!hasResetToken && Auth && Auth.redirectIfAuthenticated()) return;
 
   if (Globe) Globe.initAmbientOcean("authAmbient");
   if (Anim) Anim.initAuthAnimations();
   UI.initPasswordToggles();
   UI.initModals();
+
+  const loginContent = document.getElementById("loginContent");
+  const resetPasswordContent = document.getElementById("resetPasswordContent");
+  if (hasResetToken && loginContent && resetPasswordContent) {
+    loginContent.classList.add("hidden");
+    resetPasswordContent.classList.remove("hidden");
+    document.querySelector(".auth-card")?.setAttribute("aria-labelledby", "resetPasswordHeading");
+    pageUrl.searchParams.delete("token");
+    window.history.replaceState(window.history.state, "", `${pageUrl.pathname}${pageUrl.search}${pageUrl.hash}`);
+  }
+
+  const resetPasswordForm = document.getElementById("resetPasswordForm");
+  if (hasResetToken && resetPasswordForm) {
+    const passwordInput = document.getElementById("resetPassword");
+    const confirmInput = document.getElementById("confirmResetPassword");
+    const passwordField = passwordInput.closest(".field");
+    const confirmField = confirmInput.closest(".field");
+    const submitBtn = document.getElementById("resetPasswordSubmitBtn");
+    const statusBox = document.getElementById("resetPasswordStatus");
+
+    if (!resetToken) {
+      resetPasswordForm.classList.add("hidden");
+      UI.renderNotice(statusBox, {
+        type: "error",
+        title: "Invalid reset link",
+        message: "This password reset link is missing its token. Request a new link and try again.",
+      });
+    } else {
+      passwordInput.addEventListener("input", () => UI.setFieldError(passwordField, ""));
+      confirmInput.addEventListener("input", () => UI.setFieldError(confirmField, ""));
+
+      resetPasswordForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        statusBox.textContent = "";
+
+        const password = passwordInput.value;
+        const confirmPassword = confirmInput.value;
+        const characters = Array.from(password);
+        const hasLetter = characters.some((character) => /\p{L}/u.test(character));
+        const hasNumber = characters.some((character) => /\p{N}/u.test(character));
+        let valid = true;
+
+        if (characters.length < 12 || characters.length > 128 || !hasLetter || !hasNumber) {
+          UI.setFieldError(passwordField, "Use 12-128 characters, including at least one letter and one number.");
+          valid = false;
+        } else {
+          UI.setFieldError(passwordField, "");
+        }
+
+        if (confirmPassword !== password) {
+          UI.setFieldError(confirmField, "Passwords do not match.");
+          valid = false;
+        } else {
+          UI.setFieldError(confirmField, "");
+        }
+
+        if (!valid) return;
+
+        UI.setButtonLoading(submitBtn, true);
+        try {
+          const res = await Services.auth.resetPassword({ token: resetToken, password });
+          if (res?.ok) {
+            resetPasswordForm.classList.add("hidden");
+            UI.renderNotice(statusBox, {
+              type: "info",
+              title: "Password updated",
+              message: "Your password has been changed. You can now sign in with your new password.",
+            });
+          } else {
+            UI.renderNotice(statusBox, {
+              type: "error",
+              title: "Could not reset password",
+              message: res?.message || "The reset link may have expired. Request a new link and try again.",
+            });
+          }
+        } catch (error) {
+          UI.renderNotice(statusBox, {
+            type: "error",
+            title: "Could not reset password",
+            message: error instanceof Error ? error.message : "Please try again.",
+          });
+        } finally {
+          UI.setButtonLoading(submitBtn, false);
+        }
+      });
+    }
+  }
 
   // Show redirect reason banner if sent from a protected route or logout
   const authRedirectNotice = document.getElementById("authRedirectNotice");
@@ -138,12 +228,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (res?.ok) {
         UI.renderNotice(forgotStatus, {
-          type: res.resetToken ? "info" : "pending",
+          type: res.emailDelivery ? "info" : "pending",
           title: "Password reset requested",
-          message: res.resetToken
-            ? `Development reset token: ${res.resetToken}`
-            : res.message || "If the account exists, reset instructions were recorded.",
-          code: res.resetToken ? undefined : "Email delivery is not configured",
+          message: res.emailDelivery
+            ? "If the account exists, a password reset link has been sent."
+            : "If the account exists, reset instructions will be available when email delivery is configured.",
         });
       } else {
         UI.renderNotice(forgotStatus, {

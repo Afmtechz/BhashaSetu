@@ -70,7 +70,7 @@
     /* ------------------------------------------------------------------------
        AUTHENTICATION
        Sign-in, registration, session, and logout use the FastAPI auth router.
-       Password reset remains pending until email delivery is configured.
+       Password reset uses the FastAPI auth endpoints and configured SMTP delivery.
        ------------------------------------------------------------------------ */
     auth: {
       /**
