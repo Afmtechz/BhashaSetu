@@ -13,8 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
 import pytest
+from sqlalchemy import create_engine
 
 from backend.app.main import app
+from backend.app import db as database
 from backend.app.db import engine
 from backend.app.websocket_protocol import validate_message
 
@@ -43,6 +45,43 @@ def register(client: TestClient, email: str, role: str) -> dict:
     )
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def test_local_sqlite_creates_directory(tmp_path, monkeypatch):
+    db_file = tmp_path / "local" / "bhashasetu.sqlite"
+    monkeypatch.setattr(database, "APP_ENV", "development")
+    monkeypatch.setattr(database, "DATABASE_URL", f"sqlite:///{db_file}")
+    monkeypatch.setattr(database, "ROOT", tmp_path)
+
+    database._sqlite_path()
+
+    assert db_file.parent.is_dir()
+
+
+def test_production_postgresql_does_not_create_sqlite_directory(tmp_path, monkeypatch):
+    database_url = "postgresql+psycopg://"
+    monkeypatch.setattr(database, "APP_ENV", "production")
+    monkeypatch.setattr(database, "DATABASE_URL", database_url)
+    monkeypatch.setattr(database, "ROOT", tmp_path)
+
+    database._sqlite_path()
+    postgres_engine = create_engine(database_url)
+    try:
+        assert postgres_engine.dialect.name == "postgresql"
+        assert not (tmp_path / "data").exists()
+    finally:
+        postgres_engine.dispose()
+
+
+def test_production_sqlite_fallback_does_not_create_directory(tmp_path, monkeypatch):
+    db_file = tmp_path / "production" / "data" / "bhashasetu.sqlite"
+    monkeypatch.setattr(database, "APP_ENV", "production")
+    monkeypatch.setattr(database, "DATABASE_URL", f"sqlite:///{db_file}")
+    monkeypatch.setattr(database, "ROOT", tmp_path)
+
+    database._sqlite_path()
+
+    assert not db_file.parent.exists()
 
 
 def test_auth_and_role_isolation(client: TestClient):

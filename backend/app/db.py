@@ -3,7 +3,7 @@ from collections.abc import Generator
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from .config import DATABASE_URL, ROOT
+from .config import APP_ENV, DATABASE_URL, ROOT
 
 
 class Base(DeclarativeBase):
@@ -11,7 +11,7 @@ class Base(DeclarativeBase):
 
 
 def _sqlite_path() -> None:
-    if not DATABASE_URL.startswith("sqlite:///"):
+    if APP_ENV == "production" or not DATABASE_URL.startswith("sqlite:///"):
         return
     raw = DATABASE_URL.removeprefix("sqlite:///")
     if raw in {":memory:", ""} or raw.startswith("file:"):
