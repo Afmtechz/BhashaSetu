@@ -1,12 +1,14 @@
 ﻿import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
-from .config import FRONTEND_ORIGINS, validate_settings
+from .config import APP_ENV, FRONTEND_ORIGINS, MAX_REQUEST_BYTES, validate_settings
+from .cache import redis_store
 from .db import SessionLocal, engine
 from .errors import register_error_handlers
 from .migrate import apply_migrations
@@ -18,6 +20,7 @@ from .routers.pages import router as pages_router
 from .routers.student import router as student_router
 from .routers.teacher import router as teacher_router
 from .security import iso
+from .services.hub import hub
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("bhashasetu")
@@ -42,11 +45,36 @@ def init_database() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_database()
-    yield
+    await redis_store.start()
+    await hub.start()
+    try:
+        yield
+    finally:
+        await hub.stop()
+        await redis_store.close()
 
 
 def create_app() -> FastAPI:
     application = FastAPI(title="Bhasha-Setu AI", lifespan=lifespan)
+
+    @application.middleware("http")
+    async def production_middleware(request: Request, call_next):
+        content_length = request.headers.get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > MAX_REQUEST_BYTES:
+                    return JSONResponse(status_code=413, content={"ok": False, "message": "Request body is too large."})
+            except ValueError:
+                return JSONResponse(status_code=400, content={"ok": False, "message": "Invalid Content-Length header."})
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
+        if APP_ENV == "production":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        return response
+
     application.add_middleware(
         CORSMiddleware,
         allow_origins=FRONTEND_ORIGINS,

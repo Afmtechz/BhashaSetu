@@ -10,6 +10,7 @@ from ..security import decode_jwt
 from ..services.hub import hub
 from ..services.pipeline import sarvam_receiver
 from ..services.sarvam import open_sarvam_stream, send_audio
+from ..websocket_protocol import validate_message
 
 router = APIRouter()
 
@@ -39,7 +40,7 @@ async def teacher_socket(socket: WebSocket) -> None:
         return
     room = None
     try:
-        first = await socket.receive_json()
+        first = validate_message(await socket.receive_json())
         if first.get("type") != "teacher_join":
             await socket.close(code=1008)
             return
@@ -75,7 +76,7 @@ async def teacher_socket(socket: WebSocket) -> None:
             room.provider_error = str(error)
             await socket.send_json({"type": "ready", "speech": False, "message": str(error), "sessionId": room.session_id})
         while True:
-            message = await socket.receive_json()
+            message = validate_message(await socket.receive_json())
             kind = message.get("type")
             if kind == "audio":
                 if room.sarvam is None:
