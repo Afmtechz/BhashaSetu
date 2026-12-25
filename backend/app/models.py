@@ -16,6 +16,7 @@ class User(Base):
     ai_summary_enabled: Mapped[int] = mapped_column(Integer, default=1)
     allow_speak_requests: Mapped[int] = mapped_column(Integer, default=1)
     show_original: Mapped[int] = mapped_column(Integer, default=1)
+    session_version: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[str] = mapped_column(Text)
 
 

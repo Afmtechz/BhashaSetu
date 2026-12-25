@@ -101,6 +101,28 @@ The server creates it automatically when it starts. It keeps account, classroom,
 
 The `.env` file contains your private API key. Never commit or share `.env`, your database, or real account passwords.
 
+## Production configuration
+
+Production startup fails unless `APP_ENV=production`, a 32+ character `JWT_SECRET`, PostgreSQL `DATABASE_URL`, reachable `REDIS_URL`, `COOKIE_SECURE=true`, configured `FRONTEND_ORIGINS`, a Sarvam key, and SMTP password-reset settings are present. Use a secret manager for these values; do not put them in source control.
+
+The production stack is available in [docker-compose.yml](./docker-compose.yml). Copy the required values into an ignored `.env` file, then run:
+
+```powershell
+docker compose up --build
+```
+
+Use `/health` for liveness and `/ready` for database/Redis readiness. Redis is optional in local development, but production refuses to start without a reachable Redis service.
+
+Run the isolated backend and existing frontend tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
+node --test tests/appService.test.mjs
+```
+
+The backend reset endpoint never returns reset tokens. Production requires SMTP delivery. The existing frontend has no authorized reset-link screen under the frontend immutability constraint, so password-reset email UX remains an integration item for a separately approved frontend change.
+
 ## If something does not work
 
 - **The page will not open:** make sure the server is still running in PowerShell and use port `8000`.

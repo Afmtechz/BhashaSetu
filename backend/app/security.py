@@ -35,10 +35,10 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def issue_jwt(user_id: int, role: str, remember: bool) -> tuple[str, datetime]:
+def issue_jwt(user_id: int, role: str, remember: bool, session_version: int = 0) -> tuple[str, datetime]:
     now = datetime.now(timezone.utc)
     expires = now + (timedelta(days=7) if remember else timedelta(hours=12))
-    payload = {"sub": str(user_id), "role": role, "exp": expires}
+    payload = {"sub": str(user_id), "role": role, "sv": session_version, "exp": expires}
     return jwt.encode(payload, jwt_secret(), algorithm="HS256"), expires
 
 

@@ -16,7 +16,7 @@ def get_current_user(
     if not payload:
         raise HTTPException(status_code=401, detail="Authentication required.")
     user = db.get(User, int(payload["sub"]))
-    if not user or user.status != "active":
+    if not user or user.status != "active" or int(payload.get("sv", 0)) != user.session_version:
         raise HTTPException(status_code=401, detail="Authentication required.")
     return user
 

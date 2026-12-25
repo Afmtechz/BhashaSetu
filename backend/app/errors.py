@@ -6,6 +6,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from .cache import redis_store
+from .config import APP_ENV
+
 log = logging.getLogger("bhashasetu")
 _buckets: dict[str, deque] = defaultdict(deque)
 
@@ -16,6 +19,14 @@ def client_ip(request: Request) -> str:
 
 def rate_limit(request: Request, limit: int = 20, window: int = 60) -> None:
     key = f"{client_ip(request)}:{request.url.path}"
+    if redis_store.enabled:
+        allowed = redis_store.allow_rate(f"bhashasetu:rate:{key}", limit, window)
+        if allowed is True:
+            return
+        if allowed is False:
+            raise HTTPException(status_code=429, detail="Too many attempts. Wait a minute and try again.")
+        if APP_ENV == "production":
+            raise HTTPException(status_code=503, detail="Rate limiting is temporarily unavailable.")
     now = time.monotonic()
     bucket = _buckets[key]
     while bucket and now - bucket[0] > window:

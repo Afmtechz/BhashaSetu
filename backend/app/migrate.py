@@ -17,6 +17,9 @@ def apply_migrations(engine: Engine) -> None:
             if file.name in applied:
                 continue
             script = file.read_text(encoding="utf-8")
+            if engine.dialect.name == "postgresql":
+                script = script.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+                script = script.replace("datetime('now')", "CURRENT_TIMESTAMP")
             for statement in [part.strip() for part in script.split(";") if part.strip()]:
                 connection.execute(text(statement))
             connection.execute(

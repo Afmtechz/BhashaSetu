@@ -11,6 +11,7 @@ from ..security import decode_jwt, iso
 from ..services.hub import StudentLink, hub
 from ..services.pipeline import replay_recent, sarvam_receiver
 from ..services.sarvam import open_sarvam_stream, send_audio
+from ..websocket_protocol import validate_message
 
 router = APIRouter()
 
@@ -87,7 +88,7 @@ async def student_socket(socket: WebSocket) -> None:
     sarvam = None
     receiver = None
     try:
-        first = await socket.receive_json()
+        first = validate_message(await socket.receive_json())
         code = str(first.get("code", "")).strip().upper()
         language = str(first.get("language", user.preferred_language or "te")).split("-")[0]
         name = str(first.get("name") or user.full_name).strip()[:60] or user.full_name
@@ -119,7 +120,7 @@ async def student_socket(socket: WebSocket) -> None:
         await hub.send_teacher(room, {"type": "student_ready", "userId": user.id, "name": name, "language": language})
         await replay_recent(room, user.id)
         while True:
-            message = await socket.receive_json()
+            message = validate_message(await socket.receive_json())
             kind = message.get("type")
             if kind == "set_language":
                 new_language = str(message.get("language", "")).split("-")[0]
@@ -149,6 +150,12 @@ async def student_socket(socket: WebSocket) -> None:
                 await send_audio(sarvam, message.get("audio", ""))
     except WebSocketDisconnect:
         pass
+    except (ValueError, json.JSONDecodeError) as error:
+        try:
+            await socket.send_json({"type": "error", "message": str(error)})
+            await socket.close(code=1009)
+        except Exception:
+            pass
     finally:
         await hub.remove_socket(socket)
         if room:
