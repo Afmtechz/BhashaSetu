@@ -9,8 +9,19 @@ load_dotenv()
 log = logging.getLogger("bhashasetu")
 
 ROOT = Path(__file__).resolve().parents[2]
-APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(ROOT / 'data' / 'bhashasetu.sqlite').as_posix()}")
+VERCEL_ENV = os.getenv("VERCEL_ENV", "").strip().lower()
+APP_ENV = (
+    "production"
+    if VERCEL_ENV in {"production", "preview"}
+    else os.getenv("APP_ENV", "development").strip().lower()
+)
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL.removeprefix("postgres://")
+elif DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL.removeprefix("postgresql://")
+if not DATABASE_URL and APP_ENV in {"development", "test"}:
+    DATABASE_URL = f"sqlite:///{(ROOT / 'data' / 'bhashasetu.sqlite').as_posix()}"
 REDIS_URL = os.getenv("REDIS_URL", "").strip()
 JWT_SECRET = os.getenv("JWT_SECRET", "")
 COOKIE_NAME = "bhashasetu_session"
@@ -87,8 +98,10 @@ def validate_settings() -> None:
     if APP_ENV == "production":
         if not JWT_SECRET or len(JWT_SECRET) < 32:
             raise RuntimeError("JWT_SECRET must be set to a random string of at least 32 characters in production.")
-        if not DATABASE_URL.startswith(("postgresql://", "postgresql+psycopg://", "postgres://")):
-            raise RuntimeError("Production must use PostgreSQL via DATABASE_URL.")
+        if not DATABASE_URL:
+            raise RuntimeError("DATABASE_URL must be configured in production with a persistent PostgreSQL connection string.")
+        if not DATABASE_URL.startswith("postgresql+psycopg://"):
+            raise RuntimeError("Production DATABASE_URL must use PostgreSQL via the psycopg driver.")
         if not REDIS_URL:
             raise RuntimeError("REDIS_URL must be set in production.")
         if any(origin == "*" for origin in FRONTEND_ORIGINS):

@@ -1,9 +1,11 @@
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 os.environ["APP_ENV"] = "test"
+os.environ.pop("VERCEL_ENV", None)
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(tempfile.gettempdir()) / 'bhashasetu-codex-test.sqlite'}"
 os.environ["REDIS_URL"] = ""
 os.environ["JWT_SECRET"] = "test-only-secret-that-is-long-enough"
@@ -13,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import create_engine
 
 from backend.app.main import app
 from backend.app import db as database
@@ -53,35 +54,94 @@ def test_local_sqlite_creates_directory(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DATABASE_URL", f"sqlite:///{db_file}")
     monkeypatch.setattr(database, "ROOT", tmp_path)
 
-    database._sqlite_path()
+    sqlite_engine = database._create_engine()
+    try:
+        assert sqlite_engine.dialect.name == "sqlite"
+        assert db_file.parent.is_dir()
+    finally:
+        sqlite_engine.dispose()
 
-    assert db_file.parent.is_dir()
 
-
-def test_production_postgresql_does_not_create_sqlite_directory(tmp_path, monkeypatch):
+def test_production_postgresql_does_not_call_sqlite_path(monkeypatch):
     database_url = "postgresql+psycopg://"
     monkeypatch.setattr(database, "APP_ENV", "production")
     monkeypatch.setattr(database, "DATABASE_URL", database_url)
-    monkeypatch.setattr(database, "ROOT", tmp_path)
 
-    database._sqlite_path()
-    postgres_engine = create_engine(database_url)
+    def fail_if_sqlite_path_is_called():
+        pytest.fail("_sqlite_path() must not be called for production PostgreSQL.")
+
+    monkeypatch.setattr(database, "_sqlite_path", fail_if_sqlite_path_is_called)
+    postgres_engine = database._create_engine()
     try:
         assert postgres_engine.dialect.name == "postgresql"
-        assert not (tmp_path / "data").exists()
     finally:
         postgres_engine.dispose()
 
 
-def test_production_sqlite_fallback_does_not_create_directory(tmp_path, monkeypatch):
+def test_production_missing_database_url_fails_without_sqlite_fallback(monkeypatch):
+    monkeypatch.setattr(database, "APP_ENV", "production")
+    monkeypatch.setattr(database, "DATABASE_URL", "")
+
+    with pytest.raises(RuntimeError, match="DATABASE_URL must be configured"):
+        database._create_engine()
+
+
+def test_production_rejects_sqlite_url_without_creating_directory(tmp_path, monkeypatch):
     db_file = tmp_path / "production" / "data" / "bhashasetu.sqlite"
     monkeypatch.setattr(database, "APP_ENV", "production")
     monkeypatch.setattr(database, "DATABASE_URL", f"sqlite:///{db_file}")
     monkeypatch.setattr(database, "ROOT", tmp_path)
 
-    database._sqlite_path()
+    with pytest.raises(RuntimeError, match="Production DATABASE_URL must use PostgreSQL"):
+        database._create_engine()
 
     assert not db_file.parent.exists()
+
+
+def test_vercel_production_selects_postgresql_even_if_app_env_is_development():
+    env = os.environ.copy()
+    env.update({
+        "APP_ENV": "development",
+        "VERCEL_ENV": "production",
+        "DATABASE_URL": "postgresql://",
+    })
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from backend.app.config import APP_ENV; from backend.app.db import engine; "
+            "print(APP_ENV, engine.url.drivername); engine.dispose()",
+        ],
+        cwd=Path(__file__).resolve().parents[1],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "production postgresql+psycopg"
+
+
+def test_vercel_production_without_database_url_fails_clearly():
+    env = os.environ.copy()
+    env.update({
+        "APP_ENV": "development",
+        "VERCEL_ENV": "production",
+        "DATABASE_URL": "",
+    })
+    result = subprocess.run(
+        [sys.executable, "-c", "import backend.app.db"],
+        cwd=Path(__file__).resolve().parents[1],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "DATABASE_URL must be configured in production" in result.stderr
+    assert "Read-only file system" not in result.stderr
 
 
 def test_auth_and_role_isolation(client: TestClient):
