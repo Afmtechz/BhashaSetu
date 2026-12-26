@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Create Account — Bhasha-Setu AI</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@600&family=Noto+Sans+Telugu:wght@600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -68,7 +69,7 @@
           <p>Complete your profile and select your classroom role.</p>
         </div>
 
-        <form class="auth-form" id="registerForm" novalidate>
+        <form class="auth-form" id="registerForm" method="post" novalidate>
           <div id="authRedirectNotice"></div>
           <!-- Role Selector -->
           <div class="field">
@@ -125,7 +126,7 @@
               <label class="field-label" for="regPassword">Password</label>
               <div class="input-wrap has-action">
                 <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                <input class="input" id="regPassword" name="password" type="password" autocomplete="new-password" placeholder="Min. 8 characters" required>
+                <input class="input" id="regPassword" name="password" type="password" autocomplete="new-password" placeholder="Min. 12 characters" required>
                 <button type="button" class="input-action" data-toggle-password="regPassword" aria-label="Show password" aria-pressed="false"></button>
               </div>
               <span class="field-error" role="alert"></span>
@@ -149,7 +150,7 @@
               <span class="strength-bar"></span>
               <span class="strength-bar"></span>
             </div>
-            <span class="strength-label" id="strengthLabel">Use 8+ chars with letters, numbers &amp; symbols</span>
+            <span class="strength-label" id="strengthLabel">Use 12+ chars with letters and numbers</span>
           </div>
 
           <label class="checkbox" for="regTerms">
@@ -161,6 +162,10 @@
 
           <button type="submit" class="btn btn-primary btn-lg btn-block" id="regSubmitBtn">
             Create Account
+          </button>
+
+          <button type="button" class="btn btn-glass btn-lg btn-block" id="googleBtn">
+            Continue with Google
           </button>
         </form>
 
@@ -179,6 +184,6 @@
   <script src="/static/js/ui.js" defer></script>
   <script src="/static/js/globe.js" defer></script>
   <script src="/static/js/animations.js" defer></script>
-  <script src="/static/js/auth.js" defer></script>
+  <script type="module" src="/static/js/auth.js"></script>
 </body>
 </html>

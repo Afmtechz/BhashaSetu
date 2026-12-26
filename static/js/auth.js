@@ -3,110 +3,42 @@
    Handles Login, Registration, Forgot Password, Role Selection & Strength Meter
    ============================================================================ */
 
-document.addEventListener("DOMContentLoaded", () => {
+import {
+  auth, googleProvider, ready,
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification,
+  sendPasswordResetEmail, signInWithPopup, signOut, updateProfile,
+} from "./firebase.js";
+
+const MESSAGES = {
+  "auth/invalid-credential": "Wrong email or password.",
+  "auth/email-already-in-use": "An account with that email already exists. Sign in instead.",
+  "auth/invalid-email": "Enter a valid email address.",
+  "auth/weak-password": "That password is too weak.",
+  "auth/password-does-not-meet-requirements": "Use at least 12 characters with letters and numbers.",
+  "auth/too-many-requests": "Too many attempts. Wait a few minutes and try again.",
+  "auth/network-request-failed": "No internet connection. Check it and try again.",
+  "auth/popup-blocked": "Your browser blocked the Google window. Allow popups and try again.",
+  "auth/popup-closed-by-user": "The Google window was closed before sign-in finished.",
+  "auth/cancelled-popup-request": "Another Google window is already open.",
+  "auth/unauthorized-domain": "This web address is not in Firebase's Authorized domains list.",
+  "auth/operation-not-allowed": "This sign-in method is not enabled in Firebase.",
+  "auth/user-disabled": "This account is disabled.",
+};
+
+function init() {
   const UI = window.BhashaSetuUI;
   const Services = window.BhashaSetuServices;
   const Auth = window.BhashaSetuAuth;
   const Globe = window.BhashaSetuGlobe;
   const Anim = window.BhashaSetuAnim;
-  const pageUrl = new URL(window.location.href);
-  const hasResetToken = pageUrl.searchParams.has("token");
-  const resetToken = pageUrl.searchParams.get("token");
 
   // Already logged-in users go straight to their assigned role dashboard
-  if (!hasResetToken && Auth && Auth.redirectIfAuthenticated()) return;
+  if (Auth && Auth.redirectIfAuthenticated()) return;
 
   if (Globe) Globe.initAmbientOcean("authAmbient");
   if (Anim) Anim.initAuthAnimations();
   UI.initPasswordToggles();
   UI.initModals();
-
-  const loginContent = document.getElementById("loginContent");
-  const resetPasswordContent = document.getElementById("resetPasswordContent");
-  if (hasResetToken && loginContent && resetPasswordContent) {
-    loginContent.classList.add("hidden");
-    resetPasswordContent.classList.remove("hidden");
-    document.querySelector(".auth-card")?.setAttribute("aria-labelledby", "resetPasswordHeading");
-    pageUrl.searchParams.delete("token");
-    window.history.replaceState(window.history.state, "", `${pageUrl.pathname}${pageUrl.search}${pageUrl.hash}`);
-  }
-
-  const resetPasswordForm = document.getElementById("resetPasswordForm");
-  if (hasResetToken && resetPasswordForm) {
-    const passwordInput = document.getElementById("resetPassword");
-    const confirmInput = document.getElementById("confirmResetPassword");
-    const passwordField = passwordInput.closest(".field");
-    const confirmField = confirmInput.closest(".field");
-    const submitBtn = document.getElementById("resetPasswordSubmitBtn");
-    const statusBox = document.getElementById("resetPasswordStatus");
-
-    if (!resetToken) {
-      resetPasswordForm.classList.add("hidden");
-      UI.renderNotice(statusBox, {
-        type: "error",
-        title: "Invalid reset link",
-        message: "This password reset link is missing its token. Request a new link and try again.",
-      });
-    } else {
-      passwordInput.addEventListener("input", () => UI.setFieldError(passwordField, ""));
-      confirmInput.addEventListener("input", () => UI.setFieldError(confirmField, ""));
-
-      resetPasswordForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        statusBox.textContent = "";
-
-        const password = passwordInput.value;
-        const confirmPassword = confirmInput.value;
-        const characters = Array.from(password);
-        const hasLetter = characters.some((character) => /\p{L}/u.test(character));
-        const hasNumber = characters.some((character) => /\p{N}/u.test(character));
-        let valid = true;
-
-        if (characters.length < 12 || characters.length > 128 || !hasLetter || !hasNumber) {
-          UI.setFieldError(passwordField, "Use 12-128 characters, including at least one letter and one number.");
-          valid = false;
-        } else {
-          UI.setFieldError(passwordField, "");
-        }
-
-        if (confirmPassword !== password) {
-          UI.setFieldError(confirmField, "Passwords do not match.");
-          valid = false;
-        } else {
-          UI.setFieldError(confirmField, "");
-        }
-
-        if (!valid) return;
-
-        UI.setButtonLoading(submitBtn, true);
-        try {
-          const res = await Services.auth.resetPassword({ token: resetToken, password });
-          if (res?.ok) {
-            resetPasswordForm.classList.add("hidden");
-            UI.renderNotice(statusBox, {
-              type: "info",
-              title: "Password updated",
-              message: "Your password has been changed. You can now sign in with your new password.",
-            });
-          } else {
-            UI.renderNotice(statusBox, {
-              type: "error",
-              title: "Could not reset password",
-              message: res?.message || "The reset link may have expired. Request a new link and try again.",
-            });
-          }
-        } catch (error) {
-          UI.renderNotice(statusBox, {
-            type: "error",
-            title: "Could not reset password",
-            message: error instanceof Error ? error.message : "Please try again.",
-          });
-        } finally {
-          UI.setButtonLoading(submitBtn, false);
-        }
-      });
-    }
-  }
 
   // Show redirect reason banner if sent from a protected route or logout
   const authRedirectNotice = document.getElementById("authRedirectNotice");
@@ -114,6 +46,92 @@ document.addEventListener("DOMContentLoaded", () => {
     const notice = Auth.getRedirectNotice();
     if (notice) UI.renderNotice(authRedirectNotice, notice);
   }
+
+  let busy = false;
+
+  const showError = (box, title, message) => {
+    UI.renderNotice(box, { type: "error", title, message });
+    UI.toast({ type: "error", title, body: message });
+  };
+
+  /* Runs one sign-in action at a time and never leaves a button stuck. */
+  const run = async (button, box, title, action) => {
+    if (busy) return;
+    busy = true;
+    if (box) box.textContent = "";
+    UI.setButtonLoading(button, true);
+    try {
+      await action();
+    } catch (error) {
+      console.error(error);
+      showError(box, title, MESSAGES[error.code] || "Something went wrong. Please try again.");
+    } finally {
+      UI.setButtonLoading(button, false);
+      busy = false;
+    }
+  };
+
+  const openSession = async (user, { role, fullName, rememberMe = false, box, title }) => {
+    const idToken = await user.getIdToken();
+    const res = await Services.auth.firebaseSession({ idToken, role, fullName, rememberMe });
+    if (res?.ok && res.user && Auth) {
+      const saved = Auth.saveSession({ ...res.user, rememberMe });
+      Auth.redirectToRoleHome(saved.role);
+      return res;
+    }
+    if (res?.code !== "EMAIL_NOT_VERIFIED") showError(box, title, res?.message || "Please try again.");
+    return res;
+  };
+
+  /* "Check your email" message with a resend button and a 60 second wait. */
+  const showVerifyPanel = (box, user, sent = true) => {
+    UI.renderNotice(box, {
+      type: sent ? "info" : "pending",
+      title: sent ? "Check your email" : "Verify your email",
+      message: `${sent ? "We sent a verification link to" : "Use the button below to send a link to"} ${user.email}. Open it, then sign in. Don't see it? Check your Spam or Promotions folder.`,
+    });
+
+    const resend = document.createElement("button");
+    resend.type = "button";
+    resend.className = "btn btn-ghost btn-sm btn-block";
+    resend.style.marginTop = "8px";
+    const note = document.createElement("p");
+    note.setAttribute("role", "status");
+    note.style.cssText = "margin-top:6px;font-size:12px;text-align:center;";
+    box.append(resend, note);
+
+    const wait = (seconds) => {
+      resend.disabled = seconds > 0;
+      resend.textContent = seconds > 0 ? `Resend email in ${seconds}s` : "Didn't receive it? Resend email";
+      if (seconds > 0 && resend.isConnected) setTimeout(() => wait(seconds - 1), 1000);
+    };
+    wait(sent ? 60 : 0);
+
+    resend.addEventListener("click", async () => {
+      resend.disabled = true;
+      note.textContent = "Sending...";
+      try {
+        await sendEmailVerification(user);
+        note.textContent = "Sent again. Check your inbox and Spam folder.";
+        wait(60);
+      } catch (error) {
+        console.error(error);
+        note.textContent = MESSAGES[error.code] || "Could not send the email. Please try again.";
+        wait(30);
+      }
+    });
+  };
+
+  const sendVerification = async (box, user) => {
+    let sent = true;
+    try {
+      await sendEmailVerification(user);
+    } catch (error) {
+      console.error(error);
+      sent = false;
+    }
+    showVerifyPanel(box, user, sent);
+  };
 
   /* ---------------- LOGIN FORM ---------------- */
   const loginForm = document.getElementById("loginForm");
@@ -151,52 +169,32 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!password) {
         UI.setFieldError(passwordField, "Please enter your password.");
         valid = false;
-      } else if (password.length < 6) {
-        UI.setFieldError(passwordField, "Password must be at least 6 characters.");
-        valid = false;
       } else {
         UI.setFieldError(passwordField, "");
       }
 
       if (!valid) return;
 
-      UI.setButtonLoading(submitBtn, true);
-      const res = await Services.auth.login({
-        email,
-        password,
-        rememberMe: rememberInput ? rememberInput.checked : false,
+      run(submitBtn, statusBox, "Could not sign in", async () => {
+        await ready;
+        const { user } = await signInWithEmailAndPassword(auth, email, password);
+        const res = await openSession(user, {
+          rememberMe: Boolean(rememberInput?.checked), box: statusBox, title: "Could not sign in",
+        });
+        // Stay signed in to Firebase while unverified, so Resend works.
+        if (res?.code === "EMAIL_NOT_VERIFIED") await sendVerification(statusBox, user);
+        else await signOut(auth);
       });
-      UI.setButtonLoading(submitBtn, false);
+    });
 
-      // Redirect ONLY after a real backend-verified login response
-      if (res && res.ok && res.user && Auth) {
-        try {
-          const saved = Auth.saveSession({
-            ...res.user,
-            rememberMe: rememberInput ? rememberInput.checked : false,
-          });
-          Auth.redirectToRoleHome(saved.role);
-          return;
-        } catch (err) {
-          UI.renderNotice(statusBox, {
-            type: "error",
-            title: "Invalid login response",
-            message: err.message,
-          });
-          return;
-        }
-      }
-
-      const message = res?.message || "Please check your details and try again.";
-      UI.renderNotice(statusBox, {
-        type: "error",
-        title: "Could not sign in",
-        message,
-      });
-      UI.toast({
-        type: "error",
-        title: "Sign-in failed",
-        body: message,
+    const googleBtn = document.getElementById("googleBtn");
+    googleBtn?.addEventListener("click", () => {
+      run(googleBtn, statusBox, "Google sign-in failed", async () => {
+        const { user } = await signInWithPopup(auth, googleProvider);
+        await openSession(user, {
+          rememberMe: Boolean(rememberInput?.checked), box: statusBox, title: "Google sign-in failed",
+        });
+        await signOut(auth);
       });
     });
   }
@@ -222,25 +220,18 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       UI.setFieldError(forgotField, "");
 
-      UI.setButtonLoading(forgotBtn, true);
-      const res = await Services.auth.requestPasswordReset({ email });
-      UI.setButtonLoading(forgotBtn, false);
-
-      if (res?.ok) {
+      run(forgotBtn, forgotStatus, "Could not request reset", async () => {
+        try {
+          await sendPasswordResetEmail(auth, email);
+        } catch (error) {
+          if (error.code !== "auth/user-not-found") throw error;
+        }
         UI.renderNotice(forgotStatus, {
-          type: res.emailDelivery ? "info" : "pending",
-          title: "Password reset requested",
-          message: res.emailDelivery
-            ? "If the account exists, a password reset link has been sent."
-            : "If the account exists, reset instructions will be available when email delivery is configured.",
+          type: "info",
+          title: "Check your email",
+          message: "If that email has an account, a reset link is on its way. Don't see it? Check your Spam folder. To resend, press Send Reset Request again.",
         });
-      } else {
-        UI.renderNotice(forgotStatus, {
-          type: "error",
-          title: "Could not request reset",
-          message: res?.message || "Please try again.",
-        });
-      }
+      });
     });
   }
 
@@ -283,7 +274,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const strengthLabel = document.getElementById("strengthLabel");
     const scorePassword = (pwd) => {
       let score = 0;
-      if (pwd.length >= 8) score++;
+      if (pwd.length >= 12) score++;
       if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score++;
       if (/\d/.test(pwd)) score++;
       if (/[^A-Za-z0-9]/.test(pwd)) score++;
@@ -295,7 +286,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const pwd = passwordInput.value;
       const score = pwd ? scorePassword(pwd) : 0;
       const clsMap = ["", "is-weak", "is-fair", "is-good", "is-strong"];
-      const labels = ["Use 8+ chars with letters, numbers & symbols", "Weak password", "Fair password", "Good password", "Strong password"];
+      const labels = ["Use 12+ chars with letters and numbers", "Weak password", "Fair password", "Good password", "Strong password"];
       bars.forEach((bar, idx) => {
         bar.className = "strength-bar";
         if (idx < score) bar.classList.add(clsMap[score]);
@@ -333,8 +324,8 @@ document.addEventListener("DOMContentLoaded", () => {
         UI.setFieldError(emailField, "");
       }
 
-      if (password.length < 8) {
-        UI.setFieldError(passwordField, "Password must be at least 8 characters long.");
+      if (password.length < 12 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+        UI.setFieldError(passwordField, "Use at least 12 characters with letters and numbers.");
         valid = false;
       } else {
         UI.setFieldError(passwordField, "");
@@ -365,45 +356,41 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (!valid) return;
 
-      UI.setButtonLoading(submitBtn, true);
-      const res = await Services.auth.register({
-        fullName,
-        email,
-        password,
-        role: selectedRole,
-      });
-      UI.setButtonLoading(submitBtn, false);
-
-      // Save selected role & redirect ONLY after a real backend registration response
-      if (res && res.ok && res.user && Auth) {
-        try {
-          const saved = Auth.saveSession({
-            ...res.user,
-            rememberMe: false,
-          });
-          Auth.redirectToRoleHome(saved.role);
-          return;
-        } catch (err) {
-          UI.renderNotice(statusBox, {
-            type: "error",
-            title: "Invalid registration response",
-            message: err.message,
-          });
-          return;
+      run(submitBtn, statusBox, "Could not create account", async () => {
+        await ready;
+        const { user } = await createUserWithEmailAndPassword(auth, email, password);
+        await updateProfile(user, { displayName: fullName });
+        const res = await openSession(user, {
+          role: selectedRole, fullName, box: statusBox, title: "Could not create account",
+        });
+        if (res?.code === "EMAIL_NOT_VERIFIED") {
+          registerForm.reset();
+          await sendVerification(statusBox, user);
+        } else {
+          await signOut(auth);
         }
-      }
-
-      const message = res?.message || "Please check your details and try again.";
-      UI.renderNotice(statusBox, {
-        type: "error",
-        title: "Could not create account",
-        message,
       });
-      UI.toast({
-        type: "error",
-        title: "Registration failed",
-        body: message,
+    });
+
+    const googleBtn = document.getElementById("googleBtn");
+    googleBtn?.addEventListener("click", () => {
+      const role = registerForm.querySelector('input[name="role"]:checked')?.value;
+      if (!role) {
+        if (roleError) roleError.textContent = "Please choose Teacher or Student role first.";
+        return;
+      }
+      if (termsInput && !termsInput.checked) {
+        UI.toast({ type: "error", title: "Accept terms to continue", body: "Tick the box before registering." });
+        return;
+      }
+      run(googleBtn, statusBox, "Google sign-up failed", async () => {
+        const { user } = await signInWithPopup(auth, googleProvider);
+        await openSession(user, { role, box: statusBox, title: "Google sign-up failed" });
+        await signOut(auth);
       });
     });
   }
-});
+}
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+else init();

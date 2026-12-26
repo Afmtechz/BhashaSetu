@@ -7,7 +7,17 @@
 (function (global) {
   const params = new URLSearchParams(window.location.search);
   const queryBackend = params.get("backend");
-  const backendOrigin = (queryBackend || window.location.origin).replace(/\/+$/, "");
+  // ?backend= is for local development only, so a shared link cannot redirect sign-in data.
+  const isLocal = (host) => host === "localhost" || host === "127.0.0.1";
+  let override = null;
+  try {
+    if (queryBackend && isLocal(window.location.hostname) && isLocal(new URL(queryBackend).hostname)) {
+      override = queryBackend;
+    }
+  } catch {
+    // Ignore a malformed address.
+  }
+  const backendOrigin = (override || window.location.origin).replace(/\/+$/, "");
   const wsOrigin = backendOrigin.startsWith("https:")
     ? backendOrigin.replace(/^https:/, "wss:")
     : backendOrigin.replace(/^http:/, "ws:");
@@ -31,12 +41,10 @@
     // Backend endpoints reference (for teammate integration in services.js)
     endpoints: {
       health: "GET /health",
-      login: "POST /api/auth/login",
-      register: "POST /api/auth/register",
+      session: "POST /api/auth/firebase",
       me: "GET /api/auth/me",
       role: "GET /api/auth/me",
       logout: "POST /api/auth/logout",
-      forgotPassword: "POST /api/auth/forgot-password",
       createClass: "POST /api/classes",
       checkClass: "GET /api/classes/{code}",
       teacherLectures: "GET /api/lectures",

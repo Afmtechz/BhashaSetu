@@ -33,14 +33,9 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       REDIS_URL: redis://redis:6379/0
       SARVAM_API_KEY: ${SARVAM_API_KEY:?Set SARVAM_API_KEY in .env}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-bhashasetu-t12}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:8000}
       COOKIE_SECURE: ${COOKIE_SECURE:?Set COOKIE_SECURE=true in .env}
-      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST in .env}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USERNAME: ${SMTP_USERNAME:?Set SMTP_USERNAME in .env}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:?Set SMTP_PASSWORD in .env}
-      SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM in .env}
-      PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:?Set PASSWORD_RESET_URL in .env}
     depends_on:
       postgres:
         condition: service_healthy
