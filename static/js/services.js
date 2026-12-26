@@ -70,30 +70,14 @@
     /* ------------------------------------------------------------------------
        AUTHENTICATION
        Sign-in, registration, session, and logout use the FastAPI auth router.
-       Password reset uses the FastAPI auth endpoints and configured SMTP delivery.
+       Password reset remains pending until email delivery is configured.
        ------------------------------------------------------------------------ */
     auth: {
-      /**
-       * Sends credentials to POST /api/auth/login using the HttpOnly session cookie.
-       * Return shape:
-       *   { ok: true, user: { userId, fullName, email, role: "teacher" | "student", expiresAt } }
-       * Never return or persist the password in browser storage.
-       */
-      async login({ email, password, rememberMe }) {
-        return apiRequest("/api/auth/login", {
+      /** Swaps a Firebase ID token for the backend's session cookie. */
+      async firebaseSession({ idToken, role, fullName, rememberMe }) {
+        return apiRequest("/api/auth/firebase", {
           method: "POST",
-          body: { email, password, rememberMe: Boolean(rememberMe) },
-        });
-      },
-
-      /**
-       * Sends registration details to POST /api/auth/register and returns:
-       *   { ok: true, user: { userId, fullName, email, role: "teacher" | "student", expiresAt } }
-       */
-      async register({ fullName, email, password, role }) {
-        return apiRequest("/api/auth/register", {
-          method: "POST",
-          body: { fullName, email, password, role },
+          body: { idToken, role, fullName, rememberMe: Boolean(rememberMe) },
         });
       },
 
@@ -125,20 +109,6 @@
        */
       async logout() {
         return apiRequest("/api/auth/logout", { method: "POST" });
-      },
-
-      async requestPasswordReset({ email }) {
-        return apiRequest("/api/auth/forgot-password", {
-          method: "POST",
-          body: { email },
-        });
-      },
-
-      async resetPassword({ token, password }) {
-        return apiRequest("/api/auth/reset-password", {
-          method: "POST",
-          body: { token, password },
-        });
       },
 
       async updatePreferences(preferences) {

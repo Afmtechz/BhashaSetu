@@ -23,9 +23,6 @@ def apply_migrations(engine: Engine) -> None:
             for statement in [part.strip() for part in script.split(";") if part.strip()]:
                 connection.execute(text(statement))
             connection.execute(
-                text(
-                    "INSERT INTO schema_migrations (version, applied_at) "
-                    "VALUES (:version, CAST(CURRENT_TIMESTAMP AS TEXT))"
-                ),
+                text("INSERT INTO schema_migrations (version, applied_at) VALUES (:version, CURRENT_TIMESTAMP)"),
                 {"version": file.name},
             )

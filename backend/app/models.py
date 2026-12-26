@@ -10,6 +10,7 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(Text)
     email: Mapped[str] = mapped_column(Text, unique=True)
     password_hash: Mapped[str] = mapped_column(Text)
+    firebase_uid: Mapped[str | None] = mapped_column(Text, unique=True, nullable=True)
     role: Mapped[str] = mapped_column(Text)
     preferred_language: Mapped[str] = mapped_column(Text, default="en")
     status: Mapped[str] = mapped_column(Text, default="active")
@@ -18,15 +19,6 @@ class User(Base):
     show_original: Mapped[int] = mapped_column(Integer, default=1)
     session_version: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[str] = mapped_column(Text)
-
-
-class PasswordReset(Base):
-    __tablename__ = "password_resets"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    token_hash: Mapped[str] = mapped_column(Text, unique=True)
-    expires_at: Mapped[str] = mapped_column(Text)
-    used_at: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class Classroom(Base):
